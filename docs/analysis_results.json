@@ -1,0 +1,72 @@
+{
+  "assumptions": "vehicle mass 120 t, C_D 1.3, A_ref 400 m^2, L/D 0.25, alpha 65 deg, eps 0.85, entry 7.6 km/s at 120 km, gamma0 -1.2 deg: assumptions, not SpaceX data",
+  "baseline_peak": {
+    "peak_q_MW_m2": 0.2273704938100893,
+    "alt_at_peak_q_km": 63.51727486773817,
+    "v_at_peak_q_km_s": 6.857979027401797,
+    "peak_t_wall_K": 1473.7569313182637,
+    "peak_g": 3.015065360394696,
+    "alt_at_peak_g_km": 43.25815591046584
+  },
+  "tier_checks": {
+    "h_km": 63.51727486773817,
+    "v_m_s": 6857.979027401797,
+    "mach": 22.20477083499561,
+    "mach_crossflow": 20.12435671712082,
+    "rho_inf": 0.00019808870439363347,
+    "p_inf_Pa": 13.496817960515108,
+    "T_inf_K": 237.36112341681078,
+    "q_sphere_MW_m2": 0.37267952698835155,
+    "q_cyl_unswept_MW_m2": 0.2635242207428583,
+    "q_swept_cyl_MW_m2": 0.2273704938100893,
+    "q_cyl_at_Vn_MW_m2": 0.19617681179252627,
+    "cross2d_over_swept": 0.8628068158939854,
+    "t_wall_swept_K": 1473.7569313182637,
+    "standoff_billig_perfect_m": 1.7571455463597425,
+    "standoff_billig_real_gas_band_m": [
+      0.8785727731798713,
+      1.2300018824518197
+    ],
+    "standoff_surrogate_old_m": 1.6,
+    "standoff_surrogate_new_m": 1.230036277859384,
+    "perfect_gas_T2_K": 18915.80761609739,
+    "re_cell_at_1e-5_m": 2.623494344728237,
+    "re_cell_at_3e-6_m": 0.7870483034184711,
+    "first_cell_for_re_1_m": 3.811710141512e-06
+  },
+  "bank_sweep": [
+    {
+      "bank_deg": 0.0,
+      "peak_q_MW_m2": 0.2273704938100893,
+      "alt_at_peak_q_km": 63.51727486773817,
+      "v_at_peak_q_km_s": 6.857979027401797,
+      "peak_t_wall_K": 1473.7569313182637,
+      "peak_g": 3.015065360394696,
+      "alt_at_peak_g_km": 43.25815591046584,
+      "duration_s": 679.1440731057094,
+      "downrange_km": 3111.0385297037287
+    },
+    {
+      "bank_deg": 30.0,
+      "peak_q_MW_m2": 0.23434547302382197,
+      "alt_at_peak_q_km": 62.664995477227585,
+      "v_at_peak_q_km_s": 6.801701737569786,
+      "peak_t_wall_K": 1484.9316930010639,
+      "peak_g": 3.138800808471577,
+      "alt_at_peak_g_km": 41.82986345323359,
+      "duration_s": 640.5482588702861,
+      "downrange_km": 2953.6628461072137
+    },
+    {
+      "bank_deg": 60.0,
+      "peak_q_MW_m2": 0.25526474679123773,
+      "alt_at_peak_q_km": 60.09799513640641,
+      "v_at_peak_q_km_s": 6.6296575225671015,
+      "peak_t_wall_K": 1517.015592439638,
+      "peak_g": 4.330739465737801,
+      "alt_at_peak_g_km": 52.391436767807434,
+      "duration_s": 546.7762121192994,
+      "downrange_km": 2602.5455142991595
+    }
+  ]
+}
