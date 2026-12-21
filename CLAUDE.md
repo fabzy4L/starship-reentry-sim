@@ -29,6 +29,17 @@ CFD tooling. Explain solver choices when you make them; don't hide them.
   SpaceX data. Label them as such in any output.
 - `field.py` is a **surrogate**, never present it as a flow solution.
 
+## Study track (read before helping with anything in it)
+This repo is also how Fabian keeps his physics and math sharp. [STUDY.md](STUDY.md) has the
+units; `src/reentry/study.py`, `tests/test_study.py` and `study/` are his.
+- Don't write or fix code there. Don't put solutions in comments, commits or chat.
+- Hints go by the level he asks for (1: a question, 2: the principle by name, 3: the setup).
+  A worked solution only when he says "show me".
+- Review finished units: check the derivation and code, then ask him to explain one step
+  back before calling it done.
+- If a request elsewhere in the repo would solve a study unit for him (e.g. "add equilibrium
+  air to field.py"), say so and ask whether he wants to do it as S7 first.
+
 ## Commands
 ```bash
 pip install -e ".[dev]"            # add ",mesh" for gmsh (needs libglu1-mesa on Linux)
@@ -70,7 +81,7 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
 - [ ] Billig shock-shape fit vs. CFD shock location.
 - [ ] Add flap geometry; study hinge-gap heating (Edney IV is a hypothesis, not a fact).
 - [ ] Coupled TPS conduction: tile (silica, ε≈0.85) + steel substrate 1D transient.
-- [ ] Equilibrium air from partition functions (N2, O2, NO, N, O): post-shock T,
+- [ ] Equilibrium air from partition functions (N2, O2, NO, N, O), STUDY.md S6–S7 (Fabian's): post-shock T,
       composition and density ratio; replaces the hand-set `T_SHOCK_MAX` and the 30–50 %
       standoff thinning rule.
 - [ ] 3D periodic slab of the swept cylinder (closes the spanwise gap in target 3).

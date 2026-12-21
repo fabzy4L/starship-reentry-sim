@@ -11,6 +11,12 @@ correlations up to a thermochemical non-equilibrium CFD case. Write-up of the fi
 | Surrogate field | `reentry.field` | analytic T field + O-grid overlay (`out/field.png`) |
 | CFD setup | `reentry.mesh`, `reentry.su2_case` | gmsh hybrid BL mesh + SU2 NEMO configs (two slices, two stages) |
 
+## Study track
+
+[STUDY.md](STUDY.md): seven units (shocks, atmosphere, entry dynamics, stagnation heating,
+tile conduction, statistical thermodynamics, equilibrium shock) worked by hand and in code,
+with checks in `tests/test_study.py`. Claude coaches there and doesn't write the answers.
+
 ## Software
 
 | Need | What | Notes |
