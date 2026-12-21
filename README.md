@@ -40,6 +40,7 @@ python scripts/make_mesh.py --section cross       # hull cross-section (validati
 python scripts/make_mesh.py --section side        # side view at alpha
 python scripts/check_mesh.py cfd/su2/mesh_starship_2d_cross.su2
 python scripts/analysis_runs.py                   # numbers and figures in ANALYSIS.md
+python scripts/tps_analysis.py                    # tile + steel skin conduction, ANALYSIS_tps.md
 ```
 Then, in `cfd/su2/`: run stage 1, then stage 2 (it restarts from stage 1).
 ```bash

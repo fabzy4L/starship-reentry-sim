@@ -81,7 +81,7 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
 - [ ] `postprocess.py`: read SU2 `surface_flow.csv`, plot q_w(s) vs correlation.
 - [ ] Billig shock-shape fit vs. CFD shock location.
 - [ ] Add flap geometry; study hinge-gap heating (Edney IV is a hypothesis, not a fact).
-- [ ] Coupled TPS conduction: tile (silica, ε≈0.85) + steel substrate 1D transient.
+- [x] Coupled TPS conduction: tile (silica, ε≈0.85) + steel substrate 1D transient (`tps.py`, ANALYSIS_tps.md; material values assumed).
 - [ ] Equilibrium air from partition functions (N2, O2, NO, N, O), STUDY.md S6–S7 (Fabian's): post-shock T,
       composition and density ratio; replaces the hand-set `T_SHOCK_MAX` and the 30–50 %
       standoff thinning rule.
