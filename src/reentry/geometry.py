@@ -41,6 +41,11 @@ class Stadium:
         r = np.where(r == 0, 1e-9, r)
         return r - self.radius, vx / r, vy / r
 
+    def cross_section(self) -> Circle:
+        """Hull cross-section normal to the axis: the 2D slice that matches the
+        swept-cylinder correlation (independence principle, crossflow V sin alpha)."""
+        return Circle(radius=self.radius, cx=self.cx, cy=self.cy)
+
     def outline(self, offset: float = 0.0, n_arc: int = 60) -> np.ndarray:
         """Closed polyline of the surface offset outward by `offset` metres."""
         a = np.radians(self.alpha_deg)
@@ -52,3 +57,23 @@ class Stadium:
         p1 = np.c_[self.cx + ax * h + rr * np.cos(t1), self.cy + ay * h + rr * np.sin(t1)]
         p2 = np.c_[self.cx - ax * h + rr * np.cos(t2), self.cy - ay * h + rr * np.sin(t2)]
         return np.vstack([p1, p2, p1[:1]])
+
+
+@dataclass(frozen=True)
+class Circle:
+    """Hull cross-section seen along the axis: a circle of the hull radius.
+
+    In this slice the freestream is the crossflow component V sin(alpha), still
+    moving in +x; the spanwise component V cos(alpha) runs along the axis and is
+    not resolved by a 2D planar run.
+    """
+
+    radius: float = STARSHIP_RADIUS
+    cx: float = 0.0
+    cy: float = 0.0
+
+    def signed_distance(self, x: np.ndarray, y: np.ndarray):
+        vx, vy = x - self.cx, y - self.cy
+        r = np.hypot(vx, vy)
+        r = np.where(r == 0, 1e-9, r)
+        return r - self.radius, vx / r, vy / r

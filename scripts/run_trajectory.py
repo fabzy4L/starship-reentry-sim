@@ -11,7 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from reentry.su2_case import write_config
+from reentry.su2_case import write_case
 from reentry.trajectory import EntryConditions, VehicleConfig, simulate
 
 
@@ -21,15 +21,19 @@ def main() -> None:
     ap.add_argument("--v0", type=float, default=7600.0)
     ap.add_argument("--ld", type=float, default=0.25)
     ap.add_argument("--alpha", type=float, default=65.0)
-    ap.add_argument("--su2", action="store_true", help="write SU2 cfg at peak heating")
+    ap.add_argument("--bank", type=float, default=0.0,
+                    help="constant bank angle [deg]; 0 gives a phugoid (two g peaks)")
+    ap.add_argument("--su2", action="store_true",
+                    help="write SU2 stage-1/2 cfgs for both slices at peak heating")
     ap.add_argument("--outdir", default="out")
     a = ap.parse_args()
 
     res = simulate(
-        VehicleConfig(lift_to_drag=a.ld, alpha_deg=a.alpha),
+        VehicleConfig(lift_to_drag=a.ld, alpha_deg=a.alpha, bank_deg=a.bank),
         EntryConditions(v0=a.v0, gamma0_deg=a.gamma0),
     )
     peak = res.peak()
+    peak["assumptions"] = "vehicle mass, C_D, area and L/D are assumptions, not SpaceX data"
     print(json.dumps(peak, indent=2))
 
     os.makedirs(a.outdir, exist_ok=True)
@@ -45,8 +49,10 @@ def main() -> None:
         json.dump(peak, f, indent=2)
 
     if a.su2:
-        path = write_config(peak["alt_at_peak_q_km"] * 1e3, peak["v_at_peak_q_km_s"] * 1e3)
-        print(f"wrote {path}")
+        for section in ("side", "cross"):
+            for path in write_case(peak["alt_at_peak_q_km"] * 1e3, peak["v_at_peak_q_km_s"] * 1e3,
+                                   section=section, alpha_deg=a.alpha):
+                print(f"wrote {path}")
 
 
 if __name__ == "__main__":

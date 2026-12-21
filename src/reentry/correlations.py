@@ -79,3 +79,37 @@ def radiative_equilibrium_temp(q_conv: float, emissivity: float = 0.85) -> float
 def ballistic_coefficient(mass: float, cd: float, area: float) -> float:
     """beta = m / (C_D A) [kg/m^2]."""
     return mass / (cd * area)
+
+
+R_AIR = 287.053
+GAMMA_AIR = 1.4
+
+
+def sutherland_air(t: float) -> float:
+    """Dynamic viscosity of air [Pa s], Sutherland's law (mu_ref 1.716e-5 at 273.15 K, S = 110.4 K).
+
+    Fitted for roughly 100-1900 K in undissociated air. Used here only at the wall,
+    where the tile keeps the gas below ~1,700 K.
+    """
+    return 1.458e-6 * t**1.5 / (t + 110.4)
+
+
+def wall_cell_reynolds(rho_inf: float, v_normal: float, t_wall: float, dy: float) -> float:
+    """Cell Reynolds number Re_cell = rho_w a_w dy / mu_w at a stagnation line [-].
+
+    Hand estimate, not a solver output: wall pressure from Newtonian theory
+    (p_w ~ rho_inf V_n^2, within ~5 % of the normal-shock stagnation pressure at
+    M > 10), ideal-gas density and frozen sound speed at the wall temperature.
+    For a swept cylinder use the crossflow velocity V_n = V sin(alpha).
+    Mesh gate used in this repo: Re_cell <~ 1 for wall heat flux (the usual
+    hypersonic guidance; see e.g. Papadopoulos et al. 1999, Appl. Math. Model. 23).
+    """
+    p_w = rho_inf * v_normal**2
+    rho_w = p_w / (R_AIR * t_wall)
+    a_w = (GAMMA_AIR * R_AIR * t_wall) ** 0.5
+    return rho_w * a_w * dy / sutherland_air(t_wall)
+
+
+def wall_cell_height(rho_inf: float, v_normal: float, t_wall: float, re_cell: float = 1.0) -> float:
+    """First-cell height [m] that gives the target cell Reynolds number (inverse of the above)."""
+    return re_cell / wall_cell_reynolds(rho_inf, v_normal, t_wall, 1.0)

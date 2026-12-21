@@ -1,47 +1,82 @@
-"""gmsh mesh generation for the 2D side-view cross-section -> SU2 format.
+"""gmsh mesh generation for the 2D cases -> SU2 format.
 
-Hybrid mesh: structured quad boundary layer on the hull (needed for
-heat-flux resolution; first-cell height drives q_wall accuracy) plus
-unstructured triangles out to a farfield box.
+Two slices of the same hull:
+  side   the 50 m stadium seen from the side, axis at angle of attack alpha.
+         In 2D planar this is an infinitely wide slab, so its windward face is
+         flat. Use it for the end caps and, later, the flaps.
+  cross  the hull cross-section normal to the axis: a 4.5 m circle in the
+         crossflow V sin(alpha). This is the slice the swept-cylinder
+         correlation describes (validation target 3).
+
+Hybrid mesh: structured quad boundary layer on the hull (first-cell height
+drives q_wall accuracy) plus unstructured triangles out to a farfield box.
 
 gmsh is imported lazily so the rest of the package works without it.
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from .geometry import Stadium
+
+# Default farfield boxes (x0, y0, x1, y1) [m]. The side box is tall enough that the
+# bow shock from a 50 m body leaves through the downstream edge, not the top and bottom
+# (shock angle approaches the Mach angle, ~2.6 deg at M 22, only far downstream).
+FARFIELD = {
+    "side": (-40.0, -110.0, 140.0, 110.0),
+    "cross": (-20.0, -45.0, 60.0, 45.0),
+}
 
 
 def build_mesh(
     out: str | Path = "cfd/su2/mesh_starship_2d.su2",
     body: Stadium | None = None,
-    farfield: tuple[float, float, float, float] = (-40.0, -45.0, 120.0, 45.0),
-    first_cell: float = 1e-5,
+    section: str = "side",
+    farfield: tuple[float, float, float, float] | None = None,
+    first_cell: float = 3e-6,
     bl_ratio: float = 1.15,
     bl_thickness: float = 0.4,
     wall_size: float = 0.15,
     far_size: float = 4.0,
     gui: bool = False,
 ) -> Path:
+    """Write an SU2 mesh with markers `wall` and `farfield`.
+
+    first_cell 3e-6 m gives a wall cell Reynolds number of about 1 at the default
+    peak-heating point (see correlations.wall_cell_reynolds); recompute it for other
+    trajectory points.
+    """
     import gmsh  # noqa: PLC0415  (optional dependency)
 
+    if section not in FARFIELD:
+        raise ValueError("section must be 'side' or 'cross'")
     body = body or Stadium()
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    x0, y0, x1, y1 = farfield or FARFIELD[section]
 
     gmsh.initialize()
-    gmsh.model.add("starship_2d")
+    gmsh.option.setNumber("General.Terminal", 0)
+    gmsh.model.add(f"starship_2d_{section}")
     occ = gmsh.model.occ
 
-    # Stadium = rectangle with fully rounded corners, then rotate to AoA.
     L, R = body.length, body.radius
-    ship = occ.addRectangle(body.cx - L / 2, body.cy - R, 0, L, 2 * R, roundedRadius=R * 0.999)
-    occ.rotate([(2, ship)], body.cx, body.cy, 0, 0, 0, 1, __import__("math").radians(body.alpha_deg))
+    if section == "cross":
+        ship = [(2, occ.addDisk(body.cx, body.cy, 0, R, R))]
+    else:
+        # Exact stadium: rectangle plus two end disks, fused, then rotated to the AoA.
+        h = L / 2 - R
+        rect = occ.addRectangle(body.cx - h, body.cy - R, 0, 2 * h, 2 * R)
+        d1 = occ.addDisk(body.cx - h, body.cy, 0, R, R)
+        d2 = occ.addDisk(body.cx + h, body.cy, 0, R, R)
+        ship, _ = occ.fuse([(2, rect)], [(2, d1), (2, d2)])
+        occ.synchronize()
+        occ.removeAllDuplicates()
+        occ.rotate(ship, body.cx, body.cy, 0, 0, 0, 1, math.radians(body.alpha_deg))
 
-    x0, y0, x1, y1 = farfield
     box = occ.addRectangle(x0, y0, 0, x1 - x0, y1 - y0)
-    fluid, _ = occ.cut([(2, box)], [(2, ship)])
+    fluid, _ = occ.cut([(2, box)], ship)
     occ.synchronize()
 
     surf = fluid[0][1]

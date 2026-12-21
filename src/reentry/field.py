@@ -1,8 +1,7 @@
 """Analytic (surrogate) temperature field around the belly-first ship.
 
-This is the same model as the interactive chat widget. It is NOT a flow
-solution: it encodes correlation-level physics so the CFD results in
-cfd/ have something to be compared against.
+It is NOT a flow solution: it encodes correlation-level physics so the CFD
+results in cfd/ have something to be compared against.
 
 Features captured:
   * shock standoff growing as the surface turns away from the flow
@@ -14,12 +13,20 @@ from __future__ import annotations
 
 import numpy as np
 
-from .geometry import Stadium
+from .correlations import billig_standoff
+from .geometry import STARSHIP_RADIUS, Stadium
 
 T_INF = 300.0
-T_SHOCK_MAX = 6700.0   # K, post-shock equilibrium-ish peak for ~7.5 km/s
+T_SHOCK_MAX = 6700.0   # K, post-shock equilibrium-ish peak for ~7.5 km/s (estimate, not computed)
 T_WALL_MAX = 1600.0    # K, tile surface near stagnation line
-STANDOFF_REF = 1.6     # m at the stagnation line (Billig, real-gas thinned)
+
+# Stagnation-line standoff: Billig (1967) cylinder at the crossflow Mach of the default
+# peak-heating point (M 22.2 x sin 65 deg = 20.1), thinned 30 % for real-gas
+# dissociation (the thin end of the 30-50 % range in correlations.billig_standoff).
+# Was a hard-coded 1.6 m, which was only 9 % below perfect-gas Billig.
+M_CROSSFLOW_REF = 20.1
+REAL_GAS_THINNING = 0.30
+STANDOFF_REF = billig_standoff(STARSHIP_RADIUS, M_CROSSFLOW_REF) * (1 - REAL_GAS_THINNING)  # ~1.23 m
 
 
 def standoff(cos_theta: np.ndarray) -> np.ndarray:
@@ -41,22 +48,35 @@ def temperature_field(body: Stadium, x: np.ndarray, y: np.ndarray, wake_len: flo
     in_bl = win & (d >= 0) & (d < bl)
     in_layer = win & (d >= bl) & (d < dl)
     upstream = win & (d >= dl)
-    T = np.where(in_bl, tw + (0.82 * te - tw) * np.sqrt(np.clip(d / bl, 0, 1)), T)
-    T = np.where(in_layer, te * (1 - 0.18 * (1 - (d - bl) / (dl - bl))), T)
-    T = np.where(upstream, T_INF + (te - T_INF) * np.exp(-(d - dl) / 0.35), T)
+    # Profiles are scaled on the rise above freestream (te - T_INF), so the gas never
+    # drops below T_INF where te -> T_INF at the shoulders. Scaling te itself put a
+    # sub-freestream stripe above and below the end caps.
+    rise = te - T_INF
+    T = np.where(in_bl, tw + (T_INF + 0.82 * rise - tw) * np.sqrt(np.clip(d / bl, 0, 1)), T)
+    T = np.where(in_layer, T_INF + rise * (1 - 0.18 * (1 - (d - bl) / (dl - bl))), T)
+    T = np.where(upstream, T_INF + rise * np.exp(-(d - dl) / 0.35), T)
 
-    flank = ~win & (d >= 0)
-    t_flank = T_INF + 2200 * np.exp(-np.maximum(d, 0) / 1.2) * np.clip(1 + c / 0.35, 0, None)
-    T = np.where(flank, np.maximum(T, t_flank), T)
+    # Shoulder expansion: hottest where the surface turns parallel to the flow (c = 0),
+    # fading on both sides, so there is no step at c = 0.
+    t_flank = T_INF + 2200 * np.exp(-np.maximum(d, 0) / 1.2) * np.clip(1 - np.abs(c) / 0.35, 0, 1)
+    T = np.where(d >= 0, np.maximum(T, t_flank), T)
 
-    # Wake: march upstream until the ray hits the body.
-    hit_k = np.full_like(x, np.inf, dtype=float)
+    # Wake: march upstream along -x. k_near is the upstream distance to the body along
+    # the closest ray, d_shadow the distance from the body's shadow (0 inside it), so
+    # the wake fades sideways instead of stopping at a hard edge.
+    d_shadow = np.full_like(x, np.inf, dtype=float)
+    k_near = np.full_like(x, np.inf, dtype=float)
     for k in np.arange(1.0, wake_len, 1.5):
         dk, _, _ = body.signed_distance(x - k, y)
-        newly = (dk < 0) & np.isinf(hit_k)
-        hit_k[newly] = k
-    t_wake = T_INF + 1500 * np.exp(-hit_k / 22) * np.exp(-np.maximum(d, 0) / 12)
-    T = np.where(np.isfinite(hit_k), np.maximum(T, t_wake), T)
+        dk = np.maximum(dk, 0.0)
+        better = dk < d_shadow
+        d_shadow = np.where(better, dk, d_shadow)
+        k_near = np.where(better, k, k_near)
+    # Leeward weight: 1 behind the body, 0 on the windward face, smooth across c = 0.
+    w_lee = np.clip(0.5 - c / 0.4, 0, 1)
+    t_wake = (T_INF + 1500 * np.exp(-k_near / 22) * np.exp(-np.maximum(d, 0) / 12)
+              * np.exp(-d_shadow / 3.0) * w_lee)
+    T = np.where(np.isfinite(k_near), np.maximum(T, t_wake), T)
 
     return np.where(d < 0, np.nan, T)
 
