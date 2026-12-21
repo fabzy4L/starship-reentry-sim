@@ -1,0 +1,9 @@
+__pycache__/
+*.egg-info/
+.venv/
+out/
+cfd/su2/*.su2
+cfd/su2/*.vtu
+cfd/su2/*.csv
+cfd/su2/restart*
+.pytest_cache/
