@@ -17,7 +17,8 @@ from .correlations import billig_standoff
 from .geometry import STARSHIP_RADIUS, Stadium
 
 T_INF = 300.0
-T_SHOCK_MAX = 6700.0   # K, post-shock equilibrium-ish peak for ~7.5 km/s (estimate, not computed)
+T_SHOCK_MAX = 6700.0   # K, post-shock equilibrium-ish peak for the belly-normal V sin(alpha) ~ 6.2 km/s
+                       # at peak heating (estimate, not computed; STUDY.md S7 replaces it)
 T_WALL_MAX = 1600.0    # K, tile surface near stagnation line
 
 # Stagnation-line standoff: Billig (1967) cylinder at the crossflow Mach of the default
