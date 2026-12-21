@@ -74,7 +74,9 @@ ground.
   to 1,500 K, at x = 5 mm and t = 60 s: 922 K, within 1 %.
 - Then break it on purpose: raise the time step past the limit and watch what happens.
 - Next: replace the fixed surface with the radiating boundary q_in − εσT⁴ and drive it with
-  the trajectory's q(t). That is the coupled TPS item on the roadmap.
+  the trajectory's q(t). `src/reentry/tps.py` (2026-12-21) does this with an implicit
+  multilayer solver, so my explicit version has an independent result to agree with: compare
+  surface and back-face temperatures for a single tile layer.
 
 ### S6 Statistical thermodynamics, partition functions
 
