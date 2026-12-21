@@ -93,3 +93,21 @@ ground.
 - Output: post-shock temperature, composition and density ratio.
 - Compare with the surrogate's hand-set 6,700 K and with the 30–50 % standoff-thinning rule.
   If it holds up, it replaces both in `field.py`. That is my code going into the model.
+
+### S8 3D periodic slab of the swept hull
+
+- Needs the 2D cross-section run done first (target 3 in `CLAUDE.md`).
+- Paper: the independence principle for an infinite swept cylinder. Why does the inviscid
+  crossflow not depend on the spanwise velocity V cos α, and why do the boundary layer and
+  the total enthalpy still feel it? How long must a periodic slab be along the axis, and
+  how many cells deep, for the answer not to depend on that length?
+- Mesh: extrude the 2D cross-section mesh along the hull axis into a slab a few cells deep,
+  with periodic markers on the two end faces. gmsh's BoundaryLayer field is 2D only, so the
+  extrusion is how the wall spacing carries into 3D. Check that the installed SU2 NEMO
+  solver accepts periodic markers before building it.
+- Run: full flight V with the axis swept at Λ = 25°, same wall and gas model as the 2D case.
+- Check: stagnation-line q_w against the 2D cross-section run and against the
+  swept-cylinder correlation. The correlation gives 0.227 MW/m² at n = 1.5 and
+  0.236 MW/m² at n = 1.1 in cos^n Λ. Which n does your run support?
+- Question: the 2D run sees 0.196 MW/m² by the correlations. How much of the gap to the
+  slab is enthalpy and how much is boundary-layer crossflow?
