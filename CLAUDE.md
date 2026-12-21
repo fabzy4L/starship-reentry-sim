@@ -11,8 +11,9 @@ that must agree with each other before anyone trusts the higher tier:
 3. **CFD** (`mesh.py` → gmsh, `su2_case.py` → SU2 NEMO, 5-species air, two-temperature).
    The real answer, once validated.
 
-Owner: Primo (PhD, biomedical materials science). Strong on materials and thermal, new to
-CFD tooling. Explain solver choices when you make them; don't hide them.
+Owner: Fabian Alvarez-Primo (PhD, Materials Science and Engineering). Explain every solver
+choice where it is made, with the reason, so someone reading the repo can check the case
+without asking.
 
 ## Physics conventions (do not change silently)
 - Freestream moves in **+x**. Belly faces **-x**. Angle of attack `alpha` = angle between
