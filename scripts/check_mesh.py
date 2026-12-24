@@ -1,7 +1,7 @@
 """Check an SU2 mesh against the repo's wall gates: markers, first-cell height, wall spacing.
 
-Measures the first-cell height as the distance from each off-wall node to the nearest
-wall node, and prints the wall cell Reynolds number it gives at a trajectory point
+Measures the first-cell height at every wall node as the distance to the nearest off-wall
+node. The gate uses the tallest one, so a gap in the boundary layer anywhere fails. Prints the wall cell Reynolds number it gives at a trajectory point
 (hand estimate from reentry.correlations.wall_cell_reynolds, not a solver output).
 """
 from __future__ import annotations
@@ -31,6 +31,13 @@ def read_su2(path: str):
     return pts, markers
 
 
+def first_cell_heights(pts: np.ndarray, wall_nodes: np.ndarray) -> np.ndarray:
+    """Distance from each wall node to its nearest off-wall node [m]."""
+    others = np.setdiff1d(np.arange(len(pts)), wall_nodes)
+    d, _ = cKDTree(pts[others]).query(pts[wall_nodes])
+    return d
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("mesh")
@@ -45,12 +52,11 @@ def main() -> None:
     wall = markers["wall"]
     wall_nodes = np.array(sorted({n for e in wall for n in e}))
     edges = [np.linalg.norm(pts[i] - pts[j]) for i, j in wall]
-    others = np.setdiff1d(np.arange(len(pts)), wall_nodes)
-    d, _ = cKDTree(pts[wall_nodes]).query(pts[others])
-    dy = float(d.min())
+    d = first_cell_heights(pts, wall_nodes)
+    dy = float(d.max())
     re = wall_cell_reynolds(atmosphere(a.h).rho, a.v * math.sin(math.radians(a.alpha)), a.t_wall, dy)
     print(f"wall edge length: {min(edges):.4f} to {max(edges):.4f} m")
-    print(f"first-cell height: {dy:.3e} m -> Re_cell ~ {re:.2f} (gate: <~ 1)")
+    print(f"first-cell height: {d.min():.3e} to {dy:.3e} m -> worst Re_cell ~ {re:.2f} (gate: <~ 1)")
 
 
 if __name__ == "__main__":

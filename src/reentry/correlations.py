@@ -59,7 +59,11 @@ def normal_shock(mach: float, gamma: float = 1.4) -> dict[str, float]:
     Above Mach ~8 the perfect-gas T2/T1 grossly overpredicts the real
     post-shock temperature because dissociation absorbs energy. Use it as
     an upper bound and to illustrate the frozen shock-front overshoot.
+    Raises ValueError below Mach 1, where the relations describe an expansion
+    shock (entropy would fall), not a flow.
     """
+    if mach < 1.0:
+        raise ValueError(f"normal_shock needs mach >= 1, got {mach}")
     m2 = mach * mach
     p_ratio = 1 + 2 * gamma / (gamma + 1) * (m2 - 1)
     rho_ratio = (gamma + 1) * m2 / ((gamma - 1) * m2 + 2)

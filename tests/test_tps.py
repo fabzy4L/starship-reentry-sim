@@ -49,6 +49,11 @@ def test_two_layer_steady_state_series_resistance():
     rA, rB = dA / 2 / 0.5, dB / 2 / 15.0
     assert cB + q * rB == pytest.approx(T_if, rel=1e-6)
     assert cA - q * rA == pytest.approx(T_if, rel=1e-6)
+    # layer_face reconstructs the same interface from both sides, and the outer faces
+    assert w.layer_face(0, "last")[-1] == pytest.approx(T_if, rel=1e-6)
+    assert w.layer_face(1, "first")[-1] == pytest.approx(T_if, rel=1e-6)
+    assert w.layer_face(1, "last")[-1] == Tb
+    assert np.array_equal(w.layer_face(0, "first"), w.T_surf)
     # surface temperature from the hand solution
     T_s = Tb + q * (0.03 / 0.5 + 0.004 / 15.0)
     assert w.T_surf[-1] == pytest.approx(T_s, rel=1e-6)
@@ -106,3 +111,13 @@ def test_hot_wall_factor_limits():
     h0 = 0.5 * 7000.0**2 + tps.CP_AIR * 220.0
     assert f == pytest.approx((h0 - tps.CP_AIR * 1500.0) / (h0 - tps.CP_AIR * 300.0))
     assert 0.9 < f < 1.0
+    # V = 300 m/s, 220 K: stagnation temperature 265 K. No heating of a 600 K wall.
+    assert tps.hot_wall_factor(300.0, 220.0, 600.0) == 0.0
+    assert tps.hot_wall_factor(405.0, 220.0, 600.0) == 0.0
+    assert tps.hot_wall_factor(300.0, 220.0, 250.0) == 1.0
+
+
+def test_integer_initial_temperature_is_not_truncated():
+    w = tps.solve_wall(tps.default_stack(), np.array([0.0, 1.0]), lambda tt: 0.0,
+                       back="fixed", T_init=250, T_back=90.5)
+    assert w.T[0, -1] == 90.5

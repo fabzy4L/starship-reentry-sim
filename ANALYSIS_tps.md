@@ -2,6 +2,8 @@
 
 Fabian Alvarez-Primo, 2026-12-21. Every number below comes from `docs/tps_results.json`, produced by `scripts/tps_analysis.py`.
 
+Corrected 2026-12-24. Bond-line temperatures were read at the centre of the last tile cell; they are now the temperature at the tile/felt interface, which lowers the bond-line peaks in the tables below by up to 94 K (1 cm tile, bank 60). The hot-wall factor also returned full heating below about 400 m/s when the wall was hotter than the gas; it now returns zero. That moves tiled skin peaks by 0.14 K or less.
+
 ## Introduction
 
 The trajectory model in this repo gives a radiative-equilibrium wall temperature of 1,474 K at peak heating (bank 0, 0.227 MW/m²). That value assumes no heat goes into the structure. This note puts a conduction model behind it: a silica tile, a felt or gap layer and a 304L stainless skin, to estimate the bond-line and steel temperatures, when the steel peaks, and whether the skin spends time in the carbide sensitization range. Starship's actual stack is not public. Thicknesses, tile properties and the steel curves here are assumed ranges, not SpaceX data.
@@ -12,13 +14,15 @@ Stack, outside to inside: silica tile (assumed 0.2 to 6 cm, base 4 cm), felt/gap
 
 Solver: backward Euler finite volumes with a massless surface node carrying q_in(t) − εσT⁴ (ε = 0.85, sink at 0 K), Newton iteration on the full system (tridiagonal Jacobian). The cell state is enthalpy, so energy is conserved to solver tolerance whatever the property laws. Time step 1 s; 0.5 s changes peak surface temperature by 0.02 K and peak skin temperature by 0.005 K. This is not the explicit single-slab, fixed-surface-temperature solver of STUDY.md unit S5, which is my own separate exercise. That solver and this one overlap on a single layer with constant properties and a fixed surface temperature, so the two can be checked against each other.
 
-Heating: q_in(t) is the swept-cylinder stagnation-line flux from `reentry.trajectory.simulate()` at 65° angle of attack, constant bank 0 or 60°. It is a cold-wall value. The hot-wall case multiplies it by (h0 − h_w)/(h0 − h_300 K), with h0 = V²/2 + cp T∞, h = cp T and constant cp = 1,005 J/(kg K) (assumed). The proportionality of stagnation heating to (h0 − h_w) is from Fay and Riddell (1958), doi:10.2514/8.7517. T_w in the factor is the previous step's surface temperature. Both cold-wall and hot-wall runs are in the JSON. Heating is set to zero after the trajectory ends at 10 km (assumed). The model runs to 6,000 s.
+Heating: q_in(t) is the swept-cylinder stagnation-line flux from `reentry.trajectory.simulate()` at 65° angle of attack, constant bank 0 or 60°. It is a cold-wall value. The hot-wall case multiplies it by (h0 − h_w)/(h0 − h_300 K), with h0 = V²/2 + cp T∞, h = cp T and constant cp = 1,005 J/(kg K) (assumed). The proportionality of stagnation heating to (h0 − h_w) is from Fay and Riddell (1958), doi:10.2514/8.7517. T_w in the factor is the previous step's surface temperature. The factor is zero when h0 ≤ h_w; convective cooling is not modelled. Both cold-wall and hot-wall runs are in the JSON. Heating is set to zero after the trajectory ends at 10 km (assumed). The model runs to 6,000 s.
 
 Back boundary: adiabatic (empty main tank), or held at 100 K (header-tank region; 90 to 112 K, assumed). In the held case the boundary is an infinite sink, so the heat drawn is reported as a flux and not limited by boiling.
 
 Materials: all values are assumed, labelled in `tps.PROPERTY_STATUS`. None was checked against a primary table in this session. Tile k = 0.03 + 6e-11 T³ W/(m K), ρ = 144 kg/m³, c = 750 + 0.35 (T − 300) J/(kg K); felt k = 0.10; 304L k = 14.9 + 0.0126 (T − 300), ρ = 7,900, c = 500 + 0.15 (T − 300). Ranges: tile k ×0.5 to ×2, tile ρ 140 to 350 kg/m³, steel properties ±10 %.
 
 Metallurgy: sensitization range taken as 425 to 815 °C (698 to 1,088 K), an assumed literature-typical range (commonly quoted up to about 850 °C), not verified here. Time in range uses the mean skin temperature. Scheil additivity, Σ Δt / t_c(T), after Scheil (1935), doi:10.1002/srin.193500186, which gave it for austenite decomposition; applying it to carbide precipitation under a changing temperature is an approximation. The C-curve is ln t_c = ln t_nose + ((T − T_nose)/110 K)², T_nose = 900 K, infinite outside the range. Assumed and illustrative: t_nose = 600 s for 304 and 60,000 s for 304L. A sum of 1 marks onset.
+
+Bond-line temperature is the tile/felt interface value from the two adjacent half-cell conductances.
 
 Tests (`tests/test_tps.py`): energy conservation of a no-flux slab, constant-flux energy balance, two-layer steady state against the series-resistance solution, convergence of the surface to radiative equilibrium for a thin insulated tile, first-order time-step convergence, and a Scheil hand case.
 
@@ -32,8 +36,8 @@ Bond line and steel, 4 cm tile, adiabatic back, hot wall:
 
 | Case | Bond line peak | Skin mean peak | Time of skin peak |
 |---|---|---|---|
-| bank 0 | 289 K at 1,089 s | 285 K | 2,821 s |
-| bank 60 | 283 K at 1,074 s | 279 K | 2,728 s |
+| bank 0 | 285 K at 2,075 s | 285 K | 2,820 s |
+| bank 60 | 279 K at 1,993 s | 279 K | 2,727 s |
 
 The steel peaks 2,500 s after peak heating, from soak-through with no loss path. Starting from 250 K, it rises about 35 K.
 
@@ -41,18 +45,18 @@ Tile thickness, adiabatic back, hot wall, bank 0 (bank 60 in brackets):
 
 | Tile | Bond line peak | Skin mean peak | Time of skin peak |
 |---|---|---|---|
-| 0.2 cm | 1,132 K (1,181) | 580 K (529) | 533 s (431) |
-| 0.5 cm | 857 K (896) | 460 K (426) | 573 s (468) |
-| 1 cm | 636 K (661) | 375 K (354) | 700 s (610) |
-| 2 cm | 407 K (406) | 318 K (307) | 1,198 s (1,142) |
-| 4 cm | 289 K (283) | 285 K (279) | 2,821 s (2,728) |
-| 6 cm | 272 K (268) | 272 K (268) | 4,743 s (4,553) |
+| 0.2 cm | 1,108 K (1,157) | 580 K (529) | 533 s (431) |
+| 0.5 cm | 789 K (828) | 460 K (426) | 573 s (468) |
+| 1 cm | 546 K (567) | 375 K (353) | 692 s (605) |
+| 2 cm | 364 K (362) | 318 K (307) | 1,196 s (1,141) |
+| 4 cm | 285 K (279) | 285 K (279) | 2,820 s (2,727) |
+| 6 cm | 272 K (268) | 272 K (268) | 4,741 s (4,551) |
 
 Bank 60 gives a hotter surface and bond line but a lower skin peak for thin tiles, because the heating pulse ends earlier (547 s against 679 s) and the adiabatic skin has less time to soak. For the 0.2 to 6 cm range the skin mean never reaches the lower sensitization limit of 698 K.
 
 Back held at 100 K: the skin mean stays within 105 K for tiles of 0.2 cm and thicker (peak 104.6 K at 0.2 cm, bank 0). The back flux peaks at 28.8 kW/m² for 0.2 cm and 5.5 kW/m² for 4 cm (bank 0), the 4 cm value being set by the start-up gradient between the 250 K felt and the 100 K skin, and the thin-tile values by the heating pulse. A real tank would boil off this heat. These runs cannot say anything about the cryogen.
 
-Tile lost (bare 304L skin, ε = 0.5 assumed, adiabatic back, hot wall): skin peaks at 1,431 K at 340 s (bank 0) and 1,458 K at 324 s (bank 60), and spends 513 s and 511 s in the sensitization range. Scheil sums: 304, 0.38 and 0.38; 304L, 0.0038 and 0.0038. With t_nose a factor 10 shorter for 304 the sum is 3.8 (onset passed); a factor 10 longer, 0.038. With the back held at 100 K the bare skin reaches only 171 K (bank 0), with a back flux of 227 kW/m², which is the infinite-sink artefact above.
+Tile lost (bare 304L skin, ε = 0.5 assumed, adiabatic back, hot wall): skin peaks at 1,431 K at 340 s (bank 0) and 1,458 K at 324 s (bank 60), and spends 513 s and 510 s in the sensitization range. Scheil sums: 304, 0.38 and 0.38; 304L, 0.0038 and 0.0038. With t_nose a factor 10 shorter for 304 the sum is 3.8 (onset passed); a factor 10 longer, 0.038. With the back held at 100 K the bare skin reaches only 171 K (bank 0), with a back flux of 227 kW/m², which is the infinite-sink artefact above.
 
 For every tiled case the time in range is 0 s and the Scheil sums are 0.
 
@@ -78,7 +82,7 @@ Timing: the steel peak comes about 160 s to 4,500 s after peak surface heating, 
 
 ## Conclusions
 
-Under assumed properties the model estimates a surface peak of 1,440 K (bank 0) and 1,481 K (bank 60) on a 4 cm tile, a steel skin peak of 285 K and 279 K occurring at 2,821 s and 2,728 s, and no time in the sensitization range for any tile of 0.2 cm or thicker. With the tile lost, the skin is estimated at 1,431 K to 1,458 K, with 510 s in the range and an assumed-curve Scheil sum of 0.38 for 304 and 0.0038 for 304L. These are estimates from assumed inputs and have not been checked against measurements.
+Under assumed properties the model estimates a surface peak of 1,440 K (bank 0) and 1,481 K (bank 60) on a 4 cm tile, a steel skin peak of 285 K and 279 K occurring at 2,820 s and 2,727 s, and no time in the sensitization range for any tile of 0.2 cm or thicker. With the tile lost, the skin is estimated at 1,431 K to 1,458 K, with 510 s in the range and an assumed-curve Scheil sum of 0.38 for 304 and 0.0038 for 304L. These are estimates from assumed inputs and have not been checked against measurements.
 
 ## Declarations
 

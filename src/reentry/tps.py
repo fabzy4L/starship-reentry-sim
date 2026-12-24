@@ -116,6 +116,7 @@ class WallResult:
     unconverged_steps: int = 0
     peak_back_flux: float = 0.0   # W/m2 into the held back boundary (0 if adiabatic)
     layers: list[Layer] = field(default_factory=list)
+    T_back: float | None = None   # held back-face temperature, None if adiabatic
 
     @property
     def skin(self) -> int:
@@ -126,8 +127,28 @@ class WallResult:
         return self.T[:, self.layer_of_cell == i].mean(axis=1)
 
     def layer_face(self, i: int, which: str) -> np.ndarray:
+        """Temperature history at the outer ("first") or inner ("last") face of layer i.
+
+        Interfaces: the value at which the two half cells carry the same flux,
+        T = (G_a T_a + G_b T_b) / (G_a + G_b) with G = 2k/dx, i.e. the solver's own series
+        resistance. The outermost face is the surface node. The back face is T_back when held,
+        and the last cell centre when adiabatic (no flux, so no drop across the half cell).
+        """
+        if which not in ("first", "last"):
+            raise ValueError("which must be 'first' or 'last'")
         idx = np.where(self.layer_of_cell == i)[0]
-        return self.T[:, idx[0] if which == "first" else idx[-1]]
+        a, b = (idx[0] - 1, idx[0]) if which == "first" else (idx[-1], idx[-1] + 1)
+        if a < 0:
+            return self.T_surf
+        if b == len(self.layer_of_cell):
+            return self.T[:, a] if self.T_back is None else np.full(len(self.t), self.T_back)
+
+        def g(cell):
+            layer = self.layers[self.layer_of_cell[cell]]
+            return 2 * layer.mat.k(self.T[:, cell]) * layer.n / layer.thickness
+
+        ga, gb = g(a), g(b)
+        return (ga * self.T[:, a] + gb * self.T[:, b]) / (ga + gb)
 
 
 def solve_wall(
@@ -172,7 +193,7 @@ def solve_wall(
     def rcvec(T):
         return np.array([m.rho_c(Ti) for m, Ti in zip(mats, T)])
 
-    T = np.full(n, T_init)
+    T = np.full(n, T_init, dtype=float)
     if T_init_skin is not None:
         T[lay == len(layers) - 1] = T_init_skin
     elif back == "fixed":
@@ -260,7 +281,8 @@ def solve_wall(
         Tout[s], Tsout[s], qin[s], qnet[s] = T, Ts, q_s, net
     qnet[0] = qnet[1]
     stored = float(np.sum(hvec(T) * dx - H0))
-    return WallResult(np.asarray(t_grid), Tsout, Tout, x, lay, qin, qnet, E_in, E_back, stored, iters, bad, qb_peak, layers)
+    return WallResult(np.asarray(t_grid), Tsout, Tout, x, lay, qin, qnet, E_in, E_back, stored, iters, bad, qb_peak, layers,
+                      T_back if back == "fixed" else None)
 
 
 # ----------------------------------------------------------------------------- heating input
@@ -269,10 +291,14 @@ def hot_wall_factor(v: float, T_inf: float, T_w: float, T_cold: float = 300.0) -
 
     Basis: Fay and Riddell (1958), doi:10.2514/8.7517, give stagnation heating proportional to
     (h_0 - h_w). The Sutton-Graves value in this repo is a cold-wall (~300 K) number, so the
-    ratio form is used. Constant cp is an assumption (CP_AIR). Clipped to [0, 1]; returns 1 when h0 <= h_cold (late in the flight, where q is
-    negligible and the ratio is ill-conditioned).
+    ratio form is used. Constant cp is an assumption (CP_AIR). Clipped to [0, 1].
+    Returns 0 when h0 <= h_w (the wall is hotter than the gas can make it, so no convective
+    heating; cooling is not modelled). Otherwise returns 1 when h0 <= h_cold, late in the flight,
+    where q is negligible and the ratio is ill-conditioned.
     """
     h0 = 0.5 * v * v + CP_AIR * T_inf
+    if h0 <= CP_AIR * T_w:
+        return 0.0
     if h0 <= CP_AIR * T_cold:
         return 1.0
     return float(np.clip((h0 - CP_AIR * T_w) / (h0 - CP_AIR * T_cold), 0.0, 1.0))

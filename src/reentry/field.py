@@ -83,8 +83,9 @@ def temperature_field(body: Stadium, x: np.ndarray, y: np.ndarray, wake_len: flo
 
 
 def wall_temperature(body: Stadium, n: int = 400):
-    """Surface points and surface temperature around the outline."""
-    pts = body.outline(offset=1e-3, n_arc=n // 2)
+    """Surface points and surface temperature around the outline (about n points,
+    a quarter on each end cap and each straight side)."""
+    pts = body.outline(offset=1e-3, n_arc=n // 4, n_side=n // 4)
     _, nx, _ = body.signed_distance(pts[:, 0], pts[:, 1])
     c = np.clip(-nx, 0, 1)
     tw = np.where(c > 0, T_INF + (T_WALL_MAX - T_INF) * c**0.8, 650.0)

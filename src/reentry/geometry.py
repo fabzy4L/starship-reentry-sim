@@ -46,8 +46,12 @@ class Stadium:
         swept-cylinder correlation (independence principle, crossflow V sin alpha)."""
         return Circle(radius=self.radius, cx=self.cx, cy=self.cy)
 
-    def outline(self, offset: float = 0.0, n_arc: int = 60) -> np.ndarray:
-        """Closed polyline of the surface offset outward by `offset` metres."""
+    def outline(self, offset: float = 0.0, n_arc: int = 60, n_side: int = 60) -> np.ndarray:
+        """Closed polyline of the surface offset outward by `offset` metres.
+
+        n_arc points on each end cap, n_side interior points on each straight side
+        (the belly and the back), so quantities sampled on the outline cover the whole hull.
+        """
         a = np.radians(self.alpha_deg)
         ax, ay = self.axis
         rr = self.radius + offset
@@ -56,7 +60,11 @@ class Stadium:
         t2 = np.linspace(a + np.pi / 2, a + 3 * np.pi / 2, n_arc)
         p1 = np.c_[self.cx + ax * h + rr * np.cos(t1), self.cy + ay * h + rr * np.sin(t1)]
         p2 = np.c_[self.cx - ax * h + rr * np.cos(t2), self.cy - ay * h + rr * np.sin(t2)]
-        return np.vstack([p1, p2, p1[:1]])
+        # Interior points only: the side ends are the cap ends already in p1 and p2.
+        f = np.linspace(0.0, 1.0, n_side + 2)[1:-1, None]
+        belly = p1[-1] + f * (p2[0] - p1[-1])
+        back = p2[-1] + f * (p1[0] - p2[-1])
+        return np.vstack([p1, belly, p2, back, p1[:1]])
 
 
 @dataclass(frozen=True)

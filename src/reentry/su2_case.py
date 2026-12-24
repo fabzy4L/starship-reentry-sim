@@ -15,7 +15,9 @@ Solver choices, and why:
     AUSM is the scheme the NEMO test case viscwedge_mpp uses.
   * EULER_IMPLICIT with adaptive CFL. NEMO allocates Jacobians for implicit runs.
     An explicit scheme at CFL 0.3 needs far more than 20k iterations on 3e-6 m
-    wall cells.
+    wall cells. The CFL floor sits a factor 10 below the starting CFL: SU2 clamps
+    reductions to the floor and resets to it when the linear solver diverges, so a
+    floor equal to the starting value would leave no room to back off.
   * Two stages. Stage 1 is first order (MUSCL off) from freestream, to get the
     bow shock in place without limiter trouble. Stage 2 restarts from it with MUSCL
     and the Venkatakrishnan limiter for the heat-flux answer.
@@ -68,7 +70,7 @@ TIME_DISCRE_FLOW= EULER_IMPLICIT
 CFL_NUMBER= {cfl}
 CFL_ADAPT= YES
 % (factor down, factor up, min, max, acceptable linear residual, start iteration)
-CFL_ADAPT_PARAM= ( 0.5, 1.05, {cfl}, {cfl_max}, 0.001, 0 )
+CFL_ADAPT_PARAM= ( 0.5, 1.05, {cfl_min}, {cfl_max}, 0.001, 0 )
 LINEAR_SOLVER= FGMRES
 LINEAR_SOLVER_PREC= ILU
 LINEAR_SOLVER_ERROR= 1E-4
@@ -89,9 +91,9 @@ OUTPUT_WRT_FREQ= 500
 """
 
 _STAGES = {
-    1: {"muscl": "NO", "restart": "NO", "cfl": 0.5, "cfl_max": 50.0, "iters": 5000,
+    1: {"muscl": "NO", "restart": "NO", "cfl": 0.5, "cfl_min": 0.05, "cfl_max": 50.0, "iters": 5000,
         "note": "first order from freestream, to place the bow shock"},
-    2: {"muscl": "YES", "restart": "YES", "cfl": 1.0, "cfl_max": 50.0, "iters": 20000,
+    2: {"muscl": "YES", "restart": "YES", "cfl": 1.0, "cfl_min": 0.1, "cfl_max": 50.0, "iters": 20000,
         "note": "second order (MUSCL + Venkatakrishnan), restarted from stage 1"},
 }
 
@@ -124,7 +126,7 @@ def write_config(
     out.write_text(TEMPLATE.format(
         h_km=h / 1e3, v=v, mach_flight=mach_flight, mach=mach, p=st.p, T=st.T,
         section_note=note, stage=stage, stage_note=s["note"], restart=s["restart"],
-        muscl=s["muscl"], cfl=s["cfl"], cfl_max=s["cfl_max"],
+        muscl=s["muscl"], cfl=s["cfl"], cfl_min=s["cfl_min"], cfl_max=s["cfl_max"],
         iters=iters or s["iters"], t_wall=t_wall,
         mesh=mesh or f"mesh_starship_2d_{section}.su2",
         solution=f"restart_{section}_s1", restart_out=f"restart_{section}_s{stage}",

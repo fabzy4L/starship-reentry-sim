@@ -33,6 +33,7 @@ def main() -> None:
         EntryConditions(v0=a.v0, gamma0_deg=a.gamma0),
     )
     peak = res.peak()
+    peak["reached_h_end"] = res.reached_h_end
     peak["assumptions"] = "vehicle mass, C_D, area and L/D are assumptions, not SpaceX data"
     print(json.dumps(peak, indent=2))
 

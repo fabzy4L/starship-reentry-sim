@@ -1,4 +1,6 @@
+import importlib.util
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,9 +15,9 @@ from reentry.correlations import (
     wall_cell_height,
     wall_cell_reynolds,
 )
-from reentry.field import STANDOFF_REF, T_INF, temperature_field
+from reentry.field import STANDOFF_REF, T_INF, temperature_field, wall_temperature
 from reentry.geometry import Stadium
-from reentry.trajectory import simulate
+from reentry.trajectory import EntryConditions, simulate
 
 
 def test_sea_level_atmosphere():
@@ -38,14 +40,33 @@ def test_normal_shock_mach2():
     assert ns["M2"] == pytest.approx(0.5774, rel=1e-3)
 
 
+def test_normal_shock_rejects_subsonic():
+    assert normal_shock(1.0)["p2_p1"] == pytest.approx(1.0)
+    for m in (0.3, 0.5, 0.99):
+        with pytest.raises(ValueError, match="mach"):
+            normal_shock(m)
+
+
+def test_sutton_graves_value():
+    # Hand: 1.7415e-4 * sqrt(1e-4 / 1) * 7000^3 = 1.7415e-6 * 3.43e11 = 5.9733e5 W/m^2.
+    assert sutton_graves(1e-4, 7000, 1.0) == pytest.approx(5.9733e5, rel=1e-4)
+
+
 def test_sutton_graves_scaling():
     q1 = sutton_graves(1e-4, 7000, 1.0)
     assert sutton_graves(1e-4, 7000, 4.0) == pytest.approx(q1 / 2)
     assert sutton_graves(1e-4, 14000, 1.0) == pytest.approx(q1 * 8)
+    assert sutton_graves(4e-4, 7000, 1.0) == pytest.approx(q1 * 2)
 
 
 def test_standoff_hypersonic_limit():
     assert billig_standoff(4.5, 25) == pytest.approx(4.5 * 0.386, rel=0.01)
+
+
+def test_standoff_mach_dependence():
+    # Hand at M = 2: exp(4.67/4) = 3.2140, exp(3.24/4) = 2.2479.
+    assert billig_standoff(1.0, 2.0) == pytest.approx(0.386 * 3.2140, rel=1e-4)
+    assert billig_standoff(1.0, 2.0, "sphere") == pytest.approx(0.143 * 2.2479, rel=1e-4)
 
 
 def test_radiative_equilibrium_roundtrip():
@@ -68,6 +89,39 @@ def test_trajectory_reasonable():
     assert 40 < p["alt_at_peak_q_km"] < 90
     assert 0.05 < p["peak_q_MW_m2"] < 2.0
     assert p["peak_g"] < 6
+
+
+def test_trajectory_flags_skip_out():
+    assert simulate().reached_h_end
+    with pytest.warns(RuntimeWarning, match="did not reach"):
+        r = simulate(ec=EntryConditions(v0=8200.0, gamma0_deg=-0.2))
+    assert not r.reached_h_end
+
+
+def test_wall_temperature_covers_the_straight_sides():
+    b = Stadium(alpha_deg=65)
+    pts, tw = wall_temperature(b, n=400)
+    assert np.linalg.norm(np.diff(pts, axis=0), axis=1).max() < 0.5
+    assert np.allclose(b.signed_distance(pts[:, 0], pts[:, 1])[0], 1e-3)
+    # belly normal is at 25 deg to the flow: 300 + 1300 * cos(25 deg)^0.8 = 1501.6 K
+    s = pts @ b.axis
+    belly = (np.abs(s) < 20) & (pts[:, 0] * b.axis[1] - pts[:, 1] * b.axis[0] < 0)
+    assert belly.sum() > 50
+    assert np.allclose(tw[belly], 1501.6, atol=0.1)
+
+
+def test_check_mesh_sees_a_gap_in_the_boundary_layer():
+    path = Path(__file__).parents[1] / "scripts" / "check_mesh.py"
+    spec = importlib.util.spec_from_file_location("check_mesh", path)
+    cm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cm)
+    # flat wall, 3e-6 m first cells everywhere except one node, where the layer is missing
+    wall = np.c_[np.arange(20) * 0.15, np.zeros(20)]
+    off = wall + [0.0, 3e-6]
+    off[10, 1] = 0.1
+    d = cm.first_cell_heights(np.vstack([wall, off]), np.arange(20))
+    assert d.min() == pytest.approx(3e-6)
+    assert d.max() == pytest.approx(0.1)
 
 
 def test_sutherland_reference_point():
@@ -107,6 +161,11 @@ def test_su2_case_cross_section(tmp_path):
     assert "MUSCL_FLOW= NO" in t1 and "RESTART_SOL= NO" in t1
     assert "MUSCL_FLOW= YES" in t2 and "RESTART_SOL= YES" in t2
     assert "SOLUTION_FILENAME= restart_cross_s1" in t2
+    # The CFL floor must sit below the starting CFL, or adaptation cannot back off.
+    for t in (t1, t2):
+        opt = dict(ln.split("= ", 1) for ln in t.splitlines() if ln.startswith("CFL_"))
+        floor = float(opt["CFL_ADAPT_PARAM"].strip("() ").split(",")[2])
+        assert floor < float(opt["CFL_NUMBER"])
     # Schemes the NEMO solver wires up in SU2 master (CDriver.cpp, checked 2026-12-21).
     scheme = next(ln for ln in t1.splitlines() if ln.startswith("CONV_NUM_METHOD_FLOW")).split("=")[1].strip()
     assert scheme in {"ROE", "AUSM", "AUSMPLUSUP2", "AUSMPLUSM", "MSW"}

@@ -7,6 +7,7 @@ ASSUMPTIONS, not SpaceX data; edit VehicleConfig.
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -54,6 +55,7 @@ class TrajectoryResult:
     q_conv: np.ndarray = field(default_factory=lambda: np.array([]))
     t_wall: np.ndarray = field(default_factory=lambda: np.array([]))
     g_load: np.ndarray = field(default_factory=lambda: np.array([]))
+    reached_h_end: bool = True    # False if the run stopped before descending to h_end (skip-out)
 
     def peak(self) -> dict[str, float]:
         i = int(np.argmax(self.q_conv))
@@ -84,7 +86,16 @@ def _rhs(_t, y, veh: VehicleConfig):
     return [dv, dgam, dh, ds]
 
 
+T_MAX = 4000.0  # s, integration limit
+
+
 def simulate(veh: VehicleConfig | None = None, ec: EntryConditions | None = None) -> TrajectoryResult:
+    """Integrate from entry interface down to ec.h_end.
+
+    A shallow or fast entry can skip out and never come down. The run then stops at
+    T_MAX with reached_h_end = False and a RuntimeWarning; its peaks cover only the
+    part that was flown.
+    """
     veh = veh or VehicleConfig()
     ec = ec or EntryConditions()
 
@@ -95,9 +106,14 @@ def simulate(veh: VehicleConfig | None = None, ec: EntryConditions | None = None
     ground.direction = -1
 
     sol = solve_ivp(
-        _rhs, (0, 4000), [ec.v0, math.radians(ec.gamma0_deg), ec.h0, 0.0],
+        _rhs, (0, T_MAX), [ec.v0, math.radians(ec.gamma0_deg), ec.h0, 0.0],
         args=(veh,), events=ground, max_step=1.0, rtol=1e-7, atol=1e-6,
     )
+    reached = sol.status == 1  # 1 = the h_end event ended the run
+    if not reached:
+        warnings.warn(
+            f"trajectory did not reach {ec.h_end / 1e3:.0f} km: stopped at t = {sol.t[-1]:.0f} s, "
+            f"h = {sol.y[2, -1] / 1e3:.0f} km ({sol.message})", RuntimeWarning, stacklevel=2)
     v, gam, h, s = sol.y
     rho = np.array([atmosphere(z).rho for z in h])
     sweep = math.radians(90.0 - veh.alpha_deg)
@@ -107,4 +123,4 @@ def simulate(veh: VehicleConfig | None = None, ec: EntryConditions | None = None
     ])
     tw = np.array([radiative_equilibrium_temp(qi, veh.emissivity) for qi in q])
     decel = 0.5 * rho * v**2 * veh.cd * veh.ref_area * math.hypot(1, veh.lift_to_drag) / veh.mass
-    return TrajectoryResult(sol.t, v, gam, h, s, q, tw, decel / 9.80665)
+    return TrajectoryResult(sol.t, v, gam, h, s, q, tw, decel / 9.80665, reached)
