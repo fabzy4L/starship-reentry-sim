@@ -2,8 +2,8 @@
 
 Option names checked on 2026-12-21 against SU2 `master` source (config_template.cfg,
 option_structure.hpp, CDriver.cpp, CNEMOCompOutput.cpp) and the NEMO test case
-TestCases/nonequilibrium/viscwedge_mpp. Not yet run through an installed `SU2_CFD`:
-do that before claiming a config works (option names drift between versions).
+TestCases/nonequilibrium/viscwedge_mpp. Stage 1 run through SU2 v8.6.0 (prebuilt
+linux64-mpi) on 2026-12-28; every option here was accepted. Stage 2 not yet run.
 
 Solver choices, and why:
   * SU2_NONEQ + AIR-5, two-temperature (Park). Species order in SU2_NONEQ is
@@ -13,11 +13,30 @@ Solver choices, and why:
     MSW. The AUSM family is less prone than Roe to the carbuncle on blunt-body
     bow shocks, and AUSM+M is a variant aimed at hypersonic flows. If it misbehaves,
     AUSM is the scheme the NEMO test case viscwedge_mpp uses.
-  * EULER_IMPLICIT with adaptive CFL. NEMO allocates Jacobians for implicit runs.
+  * EULER_IMPLICIT at fixed CFL. NEMO allocates Jacobians for implicit runs.
     An explicit scheme at CFL 0.3 needs far more than 20k iterations on 3e-6 m
-    wall cells. The CFL floor sits a factor 10 below the starting CFL: SU2 clamps
-    reductions to the floor and resets to it when the linear solver diverges, so a
-    floor equal to the starting value would leave no room to back off.
+    wall cells.
+    CFL adaptation is OFF. It was on until 2026-12-28, and the case diverged:
+    on the 8,569-cell cross-section grid, CFL_ADAPT_PARAM= (0.5, 1.05, 0.05, 50.0)
+    takes CFL from 0.5 to the ceiling of 50 in about 100 iterations (1.05^94), which
+    this flow will not take first-order from freestream. RMS density went from -1.65
+    to +8.6 by iteration 1 and SU2 exited on "Residual > 10^20" at iteration 1025.
+    Three fixes were tried for 800 iterations each on that grid; all three are stable,
+    and the simplest converges fastest:
+        CFL_ADAPT= NO, CFL 0.5                      RMS density -2.25   <- in use
+        CFL 0.1, adapt ceiling 2.0, growth 1.02     RMS density -1.29
+        CFL 0.25, adapt ceiling 5.0, 40 linear it.  RMS density -1.31
+    CFL_ADAPT_PARAM is still written so the ceiling can be raised deliberately rather
+    than rediscovered; it is inert while CFL_ADAPT is NO. Stage 2 inherits CFL_ADAPT=
+    NO untested: MUSCL is less stable than first order, so if stage 2 diverges, drop
+    its CFL before turning adaptation back on.
+  * Where the wall heat flux is. Under NEMO, SURFACE_CSV ignores VOLUME_OUTPUT and
+    writes conservative variables only; adding HEAT or HEAT_FLUX to the group list
+    does not change it (all three tried against v8.6.0, 2026-12-28). The PARAVIEW
+    file already carries Heat_Flux, Y_Plus, Skin_Friction_Coefficient, Mach, Pressure
+    and Temperature_tr/ve, so validation target 3 reads from there. The roadmap item
+    "postprocess.py: read SU2 surface_flow.csv" is pointed at a file this case does
+    not produce.
   * Two stages. Stage 1 is first order (MUSCL off) from freestream, to get the
     bow shock in place without limiter trouble. Stage 2 restarts from it with MUSCL
     and the Venkatakrishnan limiter for the heat-flux answer.
@@ -68,8 +87,11 @@ SLOPE_LIMITER_FLOW= VENKATAKRISHNAN
 VENKAT_LIMITER_COEFF= 0.05
 TIME_DISCRE_FLOW= EULER_IMPLICIT
 CFL_NUMBER= {cfl}
-CFL_ADAPT= YES
+% Adaptation off since 2026-12-28: with it on the case diverged by iteration 1025.
+% See the module docstring for the three settings tried and their residuals.
+CFL_ADAPT= {cfl_adapt}
 % (factor down, factor up, min, max, acceptable linear residual, start iteration)
+% Inert while CFL_ADAPT is NO; kept so the ceiling is a deliberate choice.
 CFL_ADAPT_PARAM= ( 0.5, 1.05, {cfl_min}, {cfl_max}, 0.001, 0 )
 LINEAR_SOLVER= FGMRES
 LINEAR_SOLVER_PREC= ILU
@@ -83,7 +105,13 @@ MESH_FILENAME= {mesh}
 MESH_FORMAT= SU2
 SOLUTION_FILENAME= {solution}
 RESTART_FILENAME= {restart_out}
-OUTPUT_FILES= (RESTART, PARAVIEW, SURFACE_CSV)
+% CSV writes the volume solution as plain text. PARAVIEW is binary-appended XML, which
+% needs meshio or a parser; the standoff measurement only wants rho and T on a line.
+OUTPUT_FILES= (RESTART, CSV, PARAVIEW, SURFACE_CSV)
+% Heat_Flux, Y_Plus, Skin_Friction_Coefficient and Temperature_tr/ve are written to the
+% PARAVIEW file by this group list already -- checked against v8.6.0 output, 2026-12-28.
+% SURFACE_CSV ignores the group list under NEMO and writes conservative variables only,
+% so read wall q_w (validation target 3) from the PARAVIEW file, not from surface.csv.
 VOLUME_OUTPUT= (COORDINATES, SOLUTION, PRIMITIVE)
 SCREEN_OUTPUT= (INNER_ITER, RMS_DENSITY_0, RMS_ENERGY, TOTAL_HEATFLUX)
 HISTORY_OUTPUT= (ITER, RMS_RES, HEAT)
@@ -91,9 +119,11 @@ OUTPUT_WRT_FREQ= 500
 """
 
 _STAGES = {
-    1: {"muscl": "NO", "restart": "NO", "cfl": 0.5, "cfl_min": 0.05, "cfl_max": 50.0, "iters": 5000,
+    1: {"muscl": "NO", "restart": "NO", "cfl": 0.5, "cfl_adapt": "NO",
+        "cfl_min": 0.05, "cfl_max": 50.0, "iters": 5000,
         "note": "first order from freestream, to place the bow shock"},
-    2: {"muscl": "YES", "restart": "YES", "cfl": 1.0, "cfl_min": 0.1, "cfl_max": 50.0, "iters": 20000,
+    2: {"muscl": "YES", "restart": "YES", "cfl": 1.0, "cfl_adapt": "NO",
+        "cfl_min": 0.1, "cfl_max": 50.0, "iters": 20000,
         "note": "second order (MUSCL + Venkatakrishnan), restarted from stage 1"},
 }
 
@@ -126,7 +156,8 @@ def write_config(
     out.write_text(TEMPLATE.format(
         h_km=h / 1e3, v=v, mach_flight=mach_flight, mach=mach, p=st.p, T=st.T,
         section_note=note, stage=stage, stage_note=s["note"], restart=s["restart"],
-        muscl=s["muscl"], cfl=s["cfl"], cfl_min=s["cfl_min"], cfl_max=s["cfl_max"],
+        muscl=s["muscl"], cfl=s["cfl"], cfl_adapt=s["cfl_adapt"],
+        cfl_min=s["cfl_min"], cfl_max=s["cfl_max"],
         iters=iters or s["iters"], t_wall=t_wall,
         mesh=mesh or f"mesh_starship_2d_{section}.su2",
         solution=f"restart_{section}_s1", restart_out=f"restart_{section}_s{stage}",

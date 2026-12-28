@@ -161,11 +161,21 @@ def test_su2_case_cross_section(tmp_path):
     assert "MUSCL_FLOW= NO" in t1 and "RESTART_SOL= NO" in t1
     assert "MUSCL_FLOW= YES" in t2 and "RESTART_SOL= YES" in t2
     assert "SOLUTION_FILENAME= restart_cross_s1" in t2
-    # The CFL floor must sit below the starting CFL, or adaptation cannot back off.
+    # CFL adaptation stays off: with it on, SU2 v8.6.0 took CFL from 0.5 to the
+    # ceiling of 50 in ~100 iterations and exited on "Residual > 10^20" at 1025
+    # (8,569-cell cross-section grid, 2026-12-28). See the su2_case docstring.
     for t in (t1, t2):
         opt = dict(ln.split("= ", 1) for ln in t.splitlines() if ln.startswith("CFL_"))
+        assert opt["CFL_ADAPT"] == "NO"
+        # The floor must still sit below the starting CFL for the day it goes back on:
+        # SU2 resets to the floor when the linear solver diverges.
         floor = float(opt["CFL_ADAPT_PARAM"].strip("() ").split(",")[2])
         assert floor < float(opt["CFL_NUMBER"])
+    # The standoff measurement reads the volume solution, so keep a plain-text copy:
+    # PARAVIEW is binary-appended XML. Wall q_w comes from the PARAVIEW file, because
+    # SURFACE_CSV under NEMO ignores VOLUME_OUTPUT (checked against v8.6.0, 2026-12-28).
+    for t in (t1, t2):
+        assert "CSV" in next(ln for ln in t.splitlines() if ln.startswith("OUTPUT_FILES"))
     # Schemes the NEMO solver wires up in SU2 master (CDriver.cpp, checked 2026-12-21).
     scheme = next(ln for ln in t1.splitlines() if ln.startswith("CONV_NUM_METHOD_FLOW")).split("=")[1].strip()
     assert scheme in {"ROE", "AUSM", "AUSMPLUSUP2", "AUSMPLUSM", "MSW"}

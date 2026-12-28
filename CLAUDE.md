@@ -61,8 +61,15 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   report the disagreement and its likely cause.
 - `cfd/su2/*.cfg` is generated, so edit `su2_case.py`. SU2 option names drift between
   versions; check against the installed `SU2_CFD` and its
-  `TestCases/nonequilibrium/` examples before claiming a config works. Last checked
-  against SU2 master source 2026-12-21 (see `su2_case.py` docstring); not yet run.
+  `TestCases/nonequilibrium/` examples before claiming a config works. Stage 1 was run
+  under SU2 v8.6.0 (prebuilt linux64-mpi, NEMO present) on 2026-12-28 and every option
+  was accepted; stage 2 has not been run. That run is also why `CFL_ADAPT` is `NO`: with
+  adaptation on the case diverged at iteration 1025 (`su2_case.py` docstring has the
+  residuals for the three settings tried).
+- Wall heat flux comes from the PARAVIEW file (`Heat_Flux`, with `Y_Plus` and
+  `Skin_Friction_Coefficient`), not from `surface.csv`: under NEMO the surface writer
+  ignores `VOLUME_OUTPUT` and emits conservative variables only. The roadmap's
+  `postprocess.py` item names `surface_flow.csv`, which this case does not write.
 - Mesh quality gates before any production run: first-cell height giving cell Reynolds
   number ≲ 1 at the wall, y+ < 1, BL growth ratio ≤ 1.2, and a grid-convergence check
   (3 levels) on stagnation-line heat flux.
