@@ -99,10 +99,10 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
       to an unstructured outer mesh with 0.5-11.5 m cells, so the bow shock at 0.88-1.23 m
       has two cells to form in and is smeared away. Refine out to ~2.5 m at growth ≤ 1.2
       and re-run stage 1 before touching the solver settings again.
-- [ ] `postprocess.py`: read `Heat_Flux` off the wall in the SU2 PARAVIEW file
-      (`cfd/su2/vol_solution.vtu`), plot q_w(s) vs correlation. Needs a reader for
-      binary-appended VTK XML (meshio, or ~40 lines); `surface.csv` will not do, see
-      the rule above.
+- [x] `postprocess.py`: reads `Heat_Flux` off the wall in the SU2 PARAVIEW file,
+      measures shock standoff on the stagnation ray and compares both against the
+      target-3 numbers. Built-in reader for binary-appended VTK XML, `meshio` optional
+      (`pip install -e ".[post]"`). This is what measured the zero standoff.
 - [ ] Billig shock-shape fit vs. CFD shock location.
 - [ ] Add flap geometry; study hinge-gap heating (Edney IV is a hypothesis, not a fact).
 - [x] Coupled TPS conduction: tile (silica, ε≈0.85) + steel substrate 1D transient (`tps.py`, ANALYSIS_tps.md; material values assumed).
