@@ -34,9 +34,8 @@ Solver choices, and why:
     writes conservative variables only; adding HEAT or HEAT_FLUX to the group list
     does not change it (all three tried against v8.6.0, 2026-12-28). The PARAVIEW
     file already carries Heat_Flux, Y_Plus, Skin_Friction_Coefficient, Mach, Pressure
-    and Temperature_tr/ve, so validation target 3 reads from there. The roadmap item
-    "postprocess.py: read SU2 surface_flow.csv" is pointed at a file this case does
-    not produce.
+    and Temperature_tr/ve, so validation target 3 reads from there. This case writes
+    no surface_flow.csv at all, whatever other SU2 solvers do.
   * Two stages. Stage 1 is first order (MUSCL off) from freestream, to get the
     bow shock in place without limiter trouble. Stage 2 restarts from it with MUSCL
     and the Venkatakrishnan limiter for the heat-flux answer.

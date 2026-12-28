@@ -66,10 +66,11 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   was accepted; stage 2 has not been run. That run is also why `CFL_ADAPT` is `NO`: with
   adaptation on the case diverged at iteration 1025 (`su2_case.py` docstring has the
   residuals for the three settings tried).
-- Wall heat flux comes from the PARAVIEW file (`Heat_Flux`, with `Y_Plus` and
-  `Skin_Friction_Coefficient`), not from `surface.csv`: under NEMO the surface writer
-  ignores `VOLUME_OUTPUT` and emits conservative variables only. The roadmap's
-  `postprocess.py` item names `surface_flow.csv`, which this case does not write.
+- Wall heat flux comes from the PARAVIEW file (`Heat_Flux`, with `Y_Plus`,
+  `Skin_Friction_Coefficient` and `Temperature_tr`/`_ve`), not from `surface.csv`:
+  under NEMO the surface writer ignores `VOLUME_OUTPUT` and emits conservative
+  variables only. This case writes no `surface_flow.csv` at all, whatever other SU2
+  solvers do, so anything reading SU2 output here targets `vol_solution.vtu`.
 - Mesh quality gates before any production run: first-cell height giving cell Reynolds
   number ≲ 1 at the wall, y+ < 1, BL growth ratio ≤ 1.2, and a grid-convergence check
   (3 levels) on stagnation-line heat flux.
@@ -85,7 +86,10 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
 4. Only then: flaps, Edney-type shock interaction studies, 3D.
 
 ## Roadmap / open work
-- [ ] `postprocess.py`: read SU2 `surface_flow.csv`, plot q_w(s) vs correlation.
+- [ ] `postprocess.py`: read `Heat_Flux` off the wall in the SU2 PARAVIEW file
+      (`cfd/su2/vol_solution.vtu`), plot q_w(s) vs correlation. Needs a reader for
+      binary-appended VTK XML (meshio, or ~40 lines); `surface.csv` will not do, see
+      the rule above.
 - [ ] Billig shock-shape fit vs. CFD shock location.
 - [ ] Add flap geometry; study hinge-gap heating (Edney IV is a hypothesis, not a fact).
 - [x] Coupled TPS conduction: tile (silica, ε≈0.85) + steel substrate 1D transient (`tps.py`, ANALYSIS_tps.md; material values assumed).

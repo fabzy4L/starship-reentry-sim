@@ -25,7 +25,7 @@ with checks in `tests/test_study.py`. Claude coaches there and doesn't write the
 | Meshing | gmsh (`pip install -e ".[mesh]"`) | On Linux also `sudo apt install libglu1-mesa` |
 | CFD | SU2 v8 with NEMO | Prebuilt binaries at su2code.github.io include `SU2_NONEQ`; Mutation++ needs a source build |
 | Parallel runs | MPI | MS-MPI on Windows, OpenMPI on Linux/WSL |
-| Viewing results | ParaView | Surface CSV can be plotted from Python |
+| Viewing results | ParaView | `vol_solution.vtu` carries `Heat_Flux`, `Y_Plus` and `Mach`; read it from Python with meshio. The NEMO `surface.csv` holds conservative variables only |
 
 SU2 runs on CPU. A 2D case runs on a laptop.
 

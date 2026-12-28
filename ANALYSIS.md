@@ -135,7 +135,8 @@ density ratio that sets the real-gas standoff, replacing the 30–50 % rule of t
 2. Equilibrium air from partition functions: post-shock T, composition and density ratio at the
    peak-heating point.
 3. 3D periodic slab of the swept cylinder to close the 14 % spanwise gap.
-4. `postprocess.py` for SU2 `surface_flow.csv`.
+4. `postprocess.py` for the SU2 PARAVIEW file (`vol_solution.vtu`), which is where
+   `Heat_Flux` lands; the NEMO `surface.csv` holds conservative variables only.
 
 ## Declarations
 
