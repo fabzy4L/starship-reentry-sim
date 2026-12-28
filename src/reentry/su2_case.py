@@ -16,20 +16,45 @@ Solver choices, and why:
   * EULER_IMPLICIT at fixed CFL. NEMO allocates Jacobians for implicit runs.
     An explicit scheme at CFL 0.3 needs far more than 20k iterations on 3e-6 m
     wall cells.
-    CFL adaptation is OFF. It was on until 2026-12-28, and the case diverged:
-    on the 8,569-cell cross-section grid, CFL_ADAPT_PARAM= (0.5, 1.05, 0.05, 50.0)
-    takes CFL from 0.5 to the ceiling of 50 in about 100 iterations (1.05^94), which
-    this flow will not take first-order from freestream. RMS density went from -1.65
-    to +8.6 by iteration 1 and SU2 exited on "Residual > 10^20" at iteration 1025.
-    Three fixes were tried for 800 iterations each on that grid; all three are stable,
-    and the simplest converges fastest:
-        CFL_ADAPT= NO, CFL 0.5                      RMS density -2.25   <- in use
-        CFL 0.1, adapt ceiling 2.0, growth 1.02     RMS density -1.29
-        CFL 0.25, adapt ceiling 5.0, 40 linear it.  RMS density -1.31
-    CFL_ADAPT_PARAM is still written so the ceiling can be raised deliberately rather
-    than rediscovered; it is inert while CFL_ADAPT is NO. Stage 2 inherits CFL_ADAPT=
-    NO untested: MUSCL is less stable than first order, so if stage 2 diverges, drop
-    its CFL before turning adaptation back on.
+    CFL adaptation is OFF, and that is not a fix. It was on until 2026-12-28, when
+    the case diverged: on the 8,569-cell cross-section grid, CFL_ADAPT_PARAM=
+    (0.5, 1.05, 0.05, 50.0) takes CFL from 0.5 to the ceiling of 50 in about 100
+    iterations (1.05^94), which this flow will not take first-order from freestream.
+    RMS density went from -1.65 to +8.6 by iteration 1 and SU2 exited on
+    "Residual > 10^20" at iteration 1025.
+
+    Capped adaptation was then tried on that grid, 2000 iterations each from
+    freestream (2026-12-28), to see whether a modest ceiling would hold:
+        CFL_ADAPT= NO, CFL 0.5                       rms[Rho_0] -2.35   <- in use
+        adiabatic wall instead of isothermal         rms[Rho_0] -2.38
+        cap 10, LINEAR_SOLVER_ITER 50, tol 1e-8      rms[Rho_0] -0.79
+        cap 5, adaptation delayed to iteration 500   diverged, +7.9 at iter 1824
+        cap 20                                       diverged, +12.6 at iter 1421
+        cap 10                                       diverged, +14.7 at iter 657
+    Every capped setting diverges, and the two that survive do not converge: the
+    residual starts at -1.65 and the best of them reaches -2.35, a drop of 0.7
+    orders in 2000 iterations. None of them, and no run on this grid so far,
+    produces a bow shock: shock standoff measures 0.000 m and windward
+    Pressure_Coefficient 0.10 to 0.42, against about 1.8 for a Mach 20 stagnation
+    point. A control run with SOLVER= NEMO_EULER and a slip wall (no boundary
+    layer, no wall heat transfer, the simplest blunt-body problem there is) also
+    produces no shock, which rules out the CFL, the viscous wall and the
+    isothermal boundary condition together.
+
+    The cause is the radial point distribution in the mesh, not the time step.
+    On the stagnation ray the structured boundary-layer block ends 0.31 m off the
+    wall with cells growing 1.15x, and the unstructured mesh outside it jumps
+    straight to 0.60 m (growth 12.9), then 0.50 m, then 11.5 m (growth 22.8).
+    The bow shock has to stand 0.88-1.23 m off the wall, where this mesh has two
+    cells; 110 of the 142 radial nodes on that ray sit inside the first 10 cm and
+    4 lie between 0.5 and 1.5 m. The shock falls into the 11.5 m cell and is
+    smeared away, which is also why the wall heat flux (15-20 MW/m^2) is a
+    237 K -> 1500 K jump across one 6 um cell rather than shock-layer heating.
+    The cell-size ratio across the mesh, 11.5 m to 6 um, is why any CFL above
+    about 1 blows up. Fix the mesh (refinement out to roughly twice the expected
+    standoff at growth <= 1.2) before tuning the solver again; CFL_ADAPT_PARAM is
+    still written so a ceiling can be set deliberately, and is inert while
+    CFL_ADAPT is NO.
   * Where the wall heat flux is. Under NEMO, SURFACE_CSV ignores VOLUME_OUTPUT and
     writes conservative variables only; adding HEAT or HEAT_FLUX to the group list
     does not change it (all three tried against v8.6.0, 2026-12-28). The PARAVIEW

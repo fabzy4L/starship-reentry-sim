@@ -63,9 +63,12 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   versions; check against the installed `SU2_CFD` and its
   `TestCases/nonequilibrium/` examples before claiming a config works. Stage 1 was run
   under SU2 v8.6.0 (prebuilt linux64-mpi, NEMO present) on 2026-12-28 and every option
-  was accepted; stage 2 has not been run. That run is also why `CFL_ADAPT` is `NO`: with
-  adaptation on the case diverged at iteration 1025 (`su2_case.py` docstring has the
-  residuals for the three settings tried).
+  was accepted. `CFL_ADAPT` is `NO` because adaptation diverged at iteration 1025, and
+  capping the ceiling at 5, 10 or 20 diverges too (tested 2026-12-28; `su2_case.py`
+  docstring has every residual). Do not tune the CFL further: **no run on the current
+  cross-section grid produces a bow shock at all**, including an inviscid slip-wall
+  control, because the mesh has two cells where the shock has to stand. The mesh comes
+  first; see the roadmap.
 - Wall heat flux comes from the PARAVIEW file (`Heat_Flux`, with `Y_Plus`,
   `Skin_Friction_Coefficient` and `Temperature_tr`/`_ve`), not from `surface.csv`:
   under NEMO the surface writer ignores `VOLUME_OUTPUT` and emits conservative
@@ -73,7 +76,12 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   solvers do, so anything reading SU2 output here targets `vol_solution.vtu`.
 - Mesh quality gates before any production run: first-cell height giving cell Reynolds
   number ≲ 1 at the wall, y+ < 1, BL growth ratio ≤ 1.2, and a grid-convergence check
-  (3 levels) on stagnation-line heat flux.
+  (3 levels) on stagnation-line heat flux. One more gate, added 2026-12-28 after the
+  grid that met the others still produced no shock: **resolution in the shock layer**,
+  at least ~30 cells between the wall and twice the expected standoff, growth ≤ 1.2
+  across the boundary-layer-to-outer-mesh join. The current grid puts 110 of 142 radial
+  nodes inside the first 10 cm and 4 between 0.5 and 1.5 m, and jumps from 0.046 m to
+  0.60 m to 11.5 m cells right where the shock belongs.
 - Outputs go in `out/` (git-ignored). Never commit meshes > 20 MB or solver restarts.
 
 ## Validation targets (in order)
@@ -86,6 +94,11 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
 4. Only then: flaps, Edney-type shock interaction studies, 3D.
 
 ## Roadmap / open work
+- [ ] **Shock-layer mesh (blocks everything in the CFD tier).** `mesh.py` grades the
+      boundary layer correctly (1.15 growth from 6 µm out to 0.31 m) and then hands off
+      to an unstructured outer mesh with 0.5-11.5 m cells, so the bow shock at 0.88-1.23 m
+      has two cells to form in and is smeared away. Refine out to ~2.5 m at growth ≤ 1.2
+      and re-run stage 1 before touching the solver settings again.
 - [ ] `postprocess.py`: read `Heat_Flux` off the wall in the SU2 PARAVIEW file
       (`cfd/su2/vol_solution.vtu`), plot q_w(s) vs correlation. Needs a reader for
       binary-appended VTK XML (meshio, or ~40 lines); `surface.csv` will not do, see
