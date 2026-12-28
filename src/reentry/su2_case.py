@@ -9,10 +9,19 @@ Solver choices, and why:
   * SU2_NONEQ + AIR-5, two-temperature (Park). Species order in SU2_NONEQ is
     N2, O2, NO, N, O, so the freestream mass fractions are (0.77, 0.23, 0, 0, 0).
     (Mutation++ uses a different order: N, O, NO, N2, O2.)
-  * AUSMPLUSM convective flux. NEMO accepts ROE, AUSM, AUSMPLUSUP2, AUSMPLUSM and
-    MSW. The AUSM family is less prone than Roe to the carbuncle on blunt-body
-    bow shocks, and AUSM+M is a variant aimed at hypersonic flows. If it misbehaves,
-    AUSM is the scheme the NEMO test case viscwedge_mpp uses.
+  * AUSM convective flux. NEMO accepts ROE, AUSM, AUSMPLUSUP2, AUSMPLUSM and MSW. The
+    AUSM family is less prone than Roe to the carbuncle on blunt-body bow shocks. This was
+    AUSMPLUSM until 2026-12-28: started from the same rough shock layer at CFL 0.5 on the
+    coarse O-grid, AUSMPLUSM gave unphysical points from the second iteration on, and AUSM
+    gave none in 100 iterations. AUSM is also what the NEMO test case viscwedge_mpp uses.
+  * The cross slice starts from a rough shock layer, not freestream (init_shock_layer.py).
+    Correction to the mesh diagnosis below: the old grid was too coarse where the shock
+    belongs, but the shock never got that far. It had formed and was 0.4-0.6 mm off the wall
+    after up to 25,000 iterations, because the 3-6e-6 m wall cells set the local time step.
+    The same start on the O-grid stalls the same way (0.05 mm after 1,300 iterations).
+    Not converged yet, coarse grid, first order, 1,000 iterations: starts at 0.6 and 1.8 m
+    reached 0.779 and 0.785 m at CFL 2, but CFL 2 also threw 3e5 Pa spikes at the shoulder,
+    so the CFL stays at 0.5. Wall heat flux had not settled in any of these runs.
   * EULER_IMPLICIT at fixed CFL. NEMO allocates Jacobians for implicit runs.
     An explicit scheme at CFL 0.3 needs far more than 20k iterations on 3e-6 m
     wall cells.
@@ -80,6 +89,7 @@ TEMPLATE = """\
 SOLVER= NEMO_NAVIER_STOKES
 MATH_PROBLEM= DIRECT
 RESTART_SOL= {restart}
+READ_BINARY_RESTART= {binary}
 
 % ---- Gas model: 5-species air (N2, O2, NO, N, O), two-temperature (Park) ----
 FLUID_MODEL= SU2_NONEQ
@@ -105,7 +115,7 @@ MARKER_MONITORING= ( wall )
 
 % ---- Numerics ----
 NUM_METHOD_GRAD= WEIGHTED_LEAST_SQUARES
-CONV_NUM_METHOD_FLOW= AUSMPLUSM
+CONV_NUM_METHOD_FLOW= AUSM
 MUSCL_FLOW= {muscl}
 SLOPE_LIMITER_FLOW= VENKATAKRISHNAN
 VENKAT_LIMITER_COEFF= 0.05
@@ -175,16 +185,21 @@ def write_config(
     else:
         mach = mach_flight
         note = f"side view, stadium at alpha = {alpha_deg:.0f} deg"
+    # The cross slice starts from a rough shock layer (scripts/init_shock_layer.py writes
+    # init_cross.csv); see the module docstring. The side slice still starts from freestream.
+    seeded = section == "cross" and stage == 1
     out = Path(out or f"cfd/su2/starship_2d_{section}_s{stage}.cfg")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(TEMPLATE.format(
         h_km=h / 1e3, v=v, mach_flight=mach_flight, mach=mach, p=st.p, T=st.T,
-        section_note=note, stage=stage, stage_note=s["note"], restart=s["restart"],
+        section_note=note, stage=stage,
+        stage_note="first order from a rough shock layer (init_cross.csv)" if seeded else s["note"],
+        restart="YES" if seeded else s["restart"], binary="NO" if seeded else "YES",
         muscl=s["muscl"], cfl=s["cfl"], cfl_adapt=s["cfl_adapt"],
         cfl_min=s["cfl_min"], cfl_max=s["cfl_max"],
         iters=iters or s["iters"], t_wall=t_wall,
         mesh=mesh or f"mesh_starship_2d_{section}.su2",
-        solution=f"restart_{section}_s1", restart_out=f"restart_{section}_s{stage}",
+        solution="init_cross" if seeded else f"restart_{section}_s1", restart_out=f"restart_{section}_s{stage}",
     ))
     return out
 

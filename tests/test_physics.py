@@ -171,6 +171,29 @@ def test_ray_cell_sizes_reads_quads_and_triangles():
     assert h == pytest.approx([0.0, 1.0, 2.0, 2.5, 3.0])
 
 
+def test_initial_shock_layer_matches_freestream_and_wall():
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+    from init_shock_layer import MOLAR, RU, interpolate, shock_layer_state
+
+    th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    d = np.r_[0.0, 3e-6 * 1.6 ** np.arange(32)]  # out to about 6 m
+    r = 4.5 + d[:, None]
+    pts = np.column_stack([(-r * np.cos(th)).ravel(), (r * np.sin(th)).ravel()])
+    q = shock_layer_state(pts, 6228.9, 13.497, 237.361, 1500.0, standoff=1.0)
+    rho = q[:, :5].sum(axis=1)
+    # upstream of the layer: freestream density and momentum, untouched
+    assert rho[-24] == pytest.approx(13.497 / (RU / 28.85 * 237.361), rel=1e-3)
+    assert q[-24, 5] / rho[-24] == pytest.approx(6228.9)
+    # stagnation point: at rest, Newtonian pressure p_inf + rho V^2, wall temperature
+    assert q[0, 5] == q[0, 6] == 0.0
+    p_wall = (q[0, :5] * RU / MOLAR).sum() * 1500.0
+    assert p_wall == pytest.approx(13.497 + rho[-24] * 6228.9**2, rel=1e-6)
+    # interpolating onto the same points gives the same field back
+    assert np.allclose(interpolate(pts, q, pts), q, rtol=1e-6, atol=1e-9)
+
+
 def test_cross_mesh_has_a_stagnation_node_and_a_resolved_shock_layer(tmp_path):
     pytest.importorskip("gmsh")
     cm = _check_mesh()
@@ -217,7 +240,13 @@ def test_su2_case_cross_section(tmp_path):
     mach_flight = 6858.0 / atmosphere(63.5e3).a
     m1 = float(next(ln for ln in t1.splitlines() if ln.startswith("MACH_NUMBER")).split("=")[1])
     assert m1 == pytest.approx(mach_flight * math.sin(math.radians(65)), rel=1e-4)
-    assert "MUSCL_FLOW= NO" in t1 and "RESTART_SOL= NO" in t1
+    # Stage 1 of the cross slice starts from init_shock_layer.py's CSV, stage 2 from
+    # stage 1's binary restart. The side slice has no starting field and uses freestream.
+    assert "MUSCL_FLOW= NO" in t1 and "RESTART_SOL= YES" in t1
+    assert "SOLUTION_FILENAME= init_cross" in t1 and "READ_BINARY_RESTART= NO" in t1
+    assert "READ_BINARY_RESTART= YES" in t2
+    side = write_case(63.5e3, 6858.0, section="side", outdir=tmp_path)[0].read_text()
+    assert "RESTART_SOL= NO" in side and "init_cross" not in side
     assert "MUSCL_FLOW= YES" in t2 and "RESTART_SOL= YES" in t2
     assert "SOLUTION_FILENAME= restart_cross_s1" in t2
     # CFL adaptation stays off: with it on, SU2 v8.6.0 took CFL from 0.5 to the
