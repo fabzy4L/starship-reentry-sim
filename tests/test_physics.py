@@ -17,6 +17,7 @@ from reentry.correlations import (
 )
 from reentry.field import STANDOFF_REF, T_INF, temperature_field, wall_temperature
 from reentry.geometry import Stadium
+from reentry.mesh import build_mesh, ogrid_layers, zone_thickness
 from reentry.trajectory import EntryConditions, simulate
 
 
@@ -110,11 +111,16 @@ def test_wall_temperature_covers_the_straight_sides():
     assert np.allclose(tw[belly], 1501.6, atol=0.1)
 
 
-def test_check_mesh_sees_a_gap_in_the_boundary_layer():
+def _check_mesh():
     path = Path(__file__).parents[1] / "scripts" / "check_mesh.py"
     spec = importlib.util.spec_from_file_location("check_mesh", path)
     cm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cm)
+    return cm
+
+
+def test_check_mesh_sees_a_gap_in_the_boundary_layer():
+    cm = _check_mesh()
     # flat wall, 3e-6 m first cells everywhere except one node, where the layer is missing
     wall = np.c_[np.arange(20) * 0.15, np.zeros(20)]
     off = wall + [0.0, 3e-6]
@@ -122,6 +128,59 @@ def test_check_mesh_sees_a_gap_in_the_boundary_layer():
     d = cm.first_cell_heights(np.vstack([wall, off]), np.arange(20))
     assert d.min() == pytest.approx(3e-6)
     assert d.max() == pytest.approx(0.1)
+
+
+def _heights(zones):
+    sizes = np.concatenate([h * r ** np.arange(n) for h, r, n in zones])
+    return np.r_[0.0, np.cumsum(sizes)]
+
+
+@pytest.mark.parametrize("scale", [2.0, 1.0, 0.5])
+def test_ogrid_layers_pass_the_shock_layer_gate(scale):
+    zones = ogrid_layers(3e-6 * min(scale, 1), 1.15, 0.04 * scale, 2.5, 0.25 * scale)
+    h = _heights(zones)
+    assert h[1] == pytest.approx(3e-6 * min(scale, 1))
+    assert sum(map(zone_thickness, zones)) == pytest.approx(h[-1])
+    g = _check_mesh().shock_layer_gate(h)
+    assert g["ok"]
+    assert g["max_growth"] <= 1.15 + 1e-9  # holds across the joins between zones too
+
+
+def test_shock_layer_gate_rejects_the_grid_that_lost_the_shock():
+    # The old radial spacing: 1.15 growth from 6e-6 m to 0.31 m, then 0.60, 0.50, 11.5 m.
+    gate = _check_mesh().shock_layer_gate
+    bl = 6e-6 * 1.15 ** np.arange(64)
+    old = np.r_[0.0, np.cumsum(np.r_[bl, 0.60, 0.50, 11.5])]
+    g = gate(old)
+    assert g["cells"] > 30  # plenty of cells, all in the wrong place
+    assert not g["ok"]
+    # each part of the gate fails by itself
+    assert not gate(np.linspace(0, 2.6, 27))["ok"]  # too coarse, no growth
+    jump = np.r_[np.arange(0, 1.0, 0.05), np.arange(1.0, 2.7, 0.08)]
+    assert gate(jump)["max_size"] < 2.5 / 30 and not gate(jump)["ok"]  # 1.6x jump
+    assert not gate(np.arange(0, 2.0, 0.04))["ok"]  # stops short of the reach
+
+
+def test_ray_cell_sizes_reads_quads_and_triangles():
+    # Two unit quads on the ray y = 0 (nodes on it), then a triangle pair whose shared
+    # diagonal crosses it at x = -7.5.
+    pts = np.array([[-5, 0], [-6, 0], [-7, 0], [-5, 1], [-6, 1], [-7, 1],
+                    [-7, -1], [-8, 1], [-8, -1]], dtype=float)
+    elems = [(0, 1, 4, 3), (1, 2, 5, 4), (5, 6, 7), (6, 7, 8)]
+    h = _check_mesh().ray_cell_sizes(pts, elems, x_wall=-5.0)
+    assert h == pytest.approx([0.0, 1.0, 2.0, 2.5, 3.0])
+
+
+def test_cross_mesh_has_a_stagnation_node_and_a_resolved_shock_layer(tmp_path):
+    pytest.importorskip("gmsh")
+    cm = _check_mesh()
+    m = build_mesh(tmp_path / "c.su2", section="cross", wall_size=0.3, shock_size=0.08,
+                   far_size=8.0)
+    pts, markers = cm.read_su2(str(m))
+    assert set(markers) == {"wall", "farfield"}
+    wall = np.unique(markers["wall"])
+    assert np.abs(pts[wall] - [-4.5, 0.0]).max(axis=1).min() < 1e-9
+    assert cm.shock_layer_gate(cm.ray_cell_sizes(pts, cm.read_elements(str(m))))["ok"]
 
 
 def test_sutherland_reference_point():

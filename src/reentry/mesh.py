@@ -8,8 +8,16 @@ Two slices of the same hull:
          crossflow V sin(alpha). This is the slice the swept-cylinder
          correlation describes (validation target 3).
 
-Hybrid mesh: structured quad boundary layer on the hull (first-cell height
-drives q_wall accuracy) plus unstructured triangles out to a farfield box.
+The side slice is a hybrid mesh: structured quad boundary layer on the hull (first-cell
+height drives q_wall accuracy) plus unstructured triangles out to a farfield box.
+
+The cross slice is an O-grid of quads carried through the shock layer, then triangles.
+Until 2026-12-28 it used the side slice's recipe, and the triangles began 0.31 m off the
+wall with 0.5-11.5 m cells, leaving two cells where the bow shock has to stand. Now the
+quads go wall -> graded at bl_ratio -> uniform at shock_size out to shock_reach -> graded
+again until they are as long as they are wide, so the triangles start at a matching size.
+Quads aligned with the shock also keep triangle-edge noise out of the stagnation-line q_w.
+See ogrid_layers for the radial distribution.
 
 gmsh is imported lazily so the rest of the package works without it.
 """
@@ -29,6 +37,102 @@ FARFIELD = {
 }
 
 
+def ogrid_layers(
+    first_cell: float, bl_ratio: float, shock_size: float, shock_reach: float,
+    outer_size: float,
+) -> list[tuple[float, float, int]]:
+    """Radial zones of the O-grid as (first cell [m], growth ratio, number of cells).
+
+    1. boundary layer: first_cell growing until the next cell would be shock_size
+    2. shock layer: uniform shock_size out to at least shock_reach from the wall
+    3. blend: growing from shock_size to outer_size, the tangential spacing there
+
+    The cell count in zones 1 and 3 is rounded up and the ratio lowered to fit, so no
+    ratio exceeds bl_ratio, including across the joins between zones.
+    """
+    if not first_cell < shock_size:
+        raise ValueError("first_cell must be smaller than shock_size")
+    n1 = math.ceil(math.log(shock_size / first_cell) / math.log(bl_ratio))
+    r1 = (shock_size / first_cell) ** (1 / n1)
+    t1 = first_cell * (r1**n1 - 1) / (r1 - 1)
+    n2 = max(1, math.ceil((shock_reach - t1) / shock_size))
+    zones = [(first_cell, r1, n1), (shock_size, 1.0, n2)]
+    if outer_size > shock_size:
+        n3 = math.ceil(math.log(outer_size / shock_size) / math.log(bl_ratio))
+        r3 = (outer_size / shock_size) ** (1 / n3)
+        zones.append((shock_size * r3, r3, n3))
+    return zones
+
+
+def zone_thickness(zone: tuple[float, float, int]) -> float:
+    h, r, n = zone
+    return n * h if r == 1.0 else h * (r**n - 1) / (r - 1)
+
+
+def _build_cross(gmsh, body: Stadium, box, first_cell, bl_ratio, wall_size, far_size,
+                 shock_size, shock_reach) -> None:
+    """O-grid around the circle plus triangles to the farfield box (current gmsh model)."""
+    geo = gmsh.model.geo
+    x0, y0, x1, y1 = box
+    R = body.radius
+    # Four arcs split at 0/90/180/270 deg, so there is always a wall node at the
+    # stagnation point (-R, 0) and a line of nodes along the stagnation ray.
+    n_arc = math.ceil(2 * math.pi * R / wall_size / 4)
+    dtheta = math.pi / 2 / n_arc
+    # Blend until the cells are as tall as they are wide where the blend starts. Matching
+    # the width at the blend's own outer edge would chase it: that width grows with radius.
+    zones = ogrid_layers(first_cell, bl_ratio, shock_size, shock_reach,
+                         (R + shock_reach) * dtheta)
+    radii = [R]
+    for z in zones:
+        radii.append(radii[-1] + zone_thickness(z))
+    if not (x0 < body.cx - radii[-1] and body.cx + radii[-1] < x1
+            and y0 < body.cy - radii[-1] and body.cy + radii[-1] < y1):
+        raise ValueError(f"O-grid radius {radii[-1]:.2f} m does not fit in the farfield box")
+    outer = radii[-1] * dtheta  # tangential spacing on the last ring, where triangles start
+
+    c = geo.addPoint(body.cx, body.cy, 0)
+    unit = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+    pts = [[geo.addPoint(body.cx + r * u, body.cy + r * v, 0) for u, v in unit] for r in radii]
+    arcs = [[geo.addCircleArc(ring[k], c, ring[(k + 1) % 4]) for k in range(4)] for ring in pts]
+    quads = []
+    for j, (_, ratio, n) in enumerate(zones):
+        spokes = [geo.addLine(pts[j][k], pts[j + 1][k]) for k in range(4)]
+        for s in spokes:
+            geo.mesh.setTransfiniteCurve(s, n + 1, "Progression", ratio)
+        for k in range(4):
+            loop = geo.addCurveLoop([arcs[j][k], spokes[(k + 1) % 4], -arcs[j + 1][k], -spokes[k]])
+            sf = geo.addPlaneSurface([loop])
+            geo.mesh.setTransfiniteSurface(sf)
+            geo.mesh.setRecombine(2, sf)
+            quads.append(sf)
+    for ring in arcs:
+        for a in ring:
+            geo.mesh.setTransfiniteCurve(a, n_arc + 1)
+
+    corners = [geo.addPoint(x, y, 0) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    far = [geo.addLine(corners[k], corners[(k + 1) % 4]) for k in range(4)]
+    outside = geo.addPlaneSurface([geo.addCurveLoop(far), geo.addCurveLoop(arcs[-1])])
+    geo.synchronize()
+
+    gmsh.model.addPhysicalGroup(1, arcs[0], name="wall")
+    gmsh.model.addPhysicalGroup(1, far, name="farfield")
+    gmsh.model.addPhysicalGroup(2, [*quads, outside], name="fluid")
+
+    # Triangles start at the ring's spacing and grow by (ratio - 1) per metre of distance.
+    f = gmsh.model.mesh.field
+    dist = f.add("Distance")
+    f.setNumbers(dist, "CurvesList", arcs[-1])
+    f.setNumber(dist, "Sampling", 400)
+    thr = f.add("Threshold")
+    f.setNumber(thr, "InField", dist)
+    f.setNumber(thr, "SizeMin", outer)
+    f.setNumber(thr, "SizeMax", max(far_size, outer))
+    f.setNumber(thr, "DistMin", 0.0)
+    f.setNumber(thr, "DistMax", max(far_size - outer, 1e-6) / (bl_ratio - 1))
+    f.setAsBackgroundMesh(thr)
+
+
 def build_mesh(
     out: str | Path = "cfd/su2/mesh_starship_2d.su2",
     body: Stadium | None = None,
@@ -39,6 +143,8 @@ def build_mesh(
     bl_thickness: float = 0.4,
     wall_size: float = 0.15,
     far_size: float = 4.0,
+    shock_size: float = 0.04,
+    shock_reach: float = 2.5,
     gui: bool = False,
 ) -> Path:
     """Write an SU2 mesh with markers `wall` and `farfield`.
@@ -59,24 +165,39 @@ def build_mesh(
     gmsh.initialize()
     gmsh.option.setNumber("General.Terminal", 0)
     gmsh.model.add(f"starship_2d_{section}")
-    occ = gmsh.model.occ
-
-    L, R = body.length, body.radius
+    gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
     if section == "cross":
-        ship = [(2, occ.addDisk(body.cx, body.cy, 0, R, R))]
+        _build_cross(gmsh, body, (x0, y0, x1, y1), first_cell, bl_ratio, wall_size,
+                     far_size, shock_size, shock_reach)
     else:
-        # Exact stadium: rectangle plus two end disks, fused, then rotated to the AoA.
-        h = L / 2 - R
-        rect = occ.addRectangle(body.cx - h, body.cy - R, 0, 2 * h, 2 * R)
-        d1 = occ.addDisk(body.cx - h, body.cy, 0, R, R)
-        d2 = occ.addDisk(body.cx + h, body.cy, 0, R, R)
-        ship, _ = occ.fuse([(2, rect)], [(2, d1), (2, d2)])
-        occ.synchronize()
-        occ.removeAllDuplicates()
-        occ.rotate(ship, body.cx, body.cy, 0, 0, 0, 1, math.radians(body.alpha_deg))
+        _build_side(gmsh, body, (x0, y0, x1, y1), first_cell, bl_ratio, bl_thickness,
+                    wall_size, far_size)
+    gmsh.model.mesh.generate(2)
+    gmsh.write(str(out))
+    if gui:
+        gmsh.fltk.run()
+    gmsh.finalize()
+    return out
 
-    box = occ.addRectangle(x0, y0, 0, x1 - x0, y1 - y0)
-    fluid, _ = occ.cut([(2, box)], ship)
+
+def _build_side(gmsh, body: Stadium, box, first_cell, bl_ratio, bl_thickness, wall_size,
+                far_size) -> None:
+    """Stadium at angle of attack: quad boundary layer, then triangles (current model)."""
+    x0, y0, x1, y1 = box
+    occ = gmsh.model.occ
+    L, R = body.length, body.radius
+    # Exact stadium: rectangle plus two end disks, fused, then rotated to the AoA.
+    h = L / 2 - R
+    rect = occ.addRectangle(body.cx - h, body.cy - R, 0, 2 * h, 2 * R)
+    d1 = occ.addDisk(body.cx - h, body.cy, 0, R, R)
+    d2 = occ.addDisk(body.cx + h, body.cy, 0, R, R)
+    ship, _ = occ.fuse([(2, rect)], [(2, d1), (2, d2)])
+    occ.synchronize()
+    occ.removeAllDuplicates()
+    occ.rotate(ship, body.cx, body.cy, 0, 0, 0, 1, math.radians(body.alpha_deg))
+
+    rect = occ.addRectangle(x0, y0, 0, x1 - x0, y1 - y0)
+    fluid, _ = occ.cut([(2, rect)], ship)
     occ.synchronize()
 
     surf = fluid[0][1]
@@ -114,11 +235,3 @@ def build_mesh(
     f.setNumber(thr, "DistMin", 0.5)
     f.setNumber(thr, "DistMax", 40.0)
     f.setAsBackgroundMesh(thr)
-
-    gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
-    gmsh.model.mesh.generate(2)
-    gmsh.write(str(out))
-    if gui:
-        gmsh.fltk.run()
-    gmsh.finalize()
-    return out

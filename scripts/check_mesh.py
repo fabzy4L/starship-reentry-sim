@@ -1,8 +1,14 @@
-"""Check an SU2 mesh against the repo's wall gates: markers, first-cell height, wall spacing.
+"""Check an SU2 mesh against the repo's gates: markers, first-cell height, wall spacing,
+and (cross slice) resolution in the shock layer.
 
 Measures the first-cell height at every wall node as the distance to the nearest off-wall
 node. The gate uses the tallest one, so a gap in the boundary layer anywhere fails. Prints the wall cell Reynolds number it gives at a trajectory point
 (hand estimate from reentry.correlations.wall_cell_reynolds, not a solver output).
+
+The shock-layer gate walks the stagnation ray (y = cy, upstream of the circle) cell by cell
+from the wall to twice the expected standoff. Counting cells is not enough: the grid
+used before 2026-12-28 had 47 inside 2.5 m at the coarse level, with two of them where the
+shock stands. So the gate is on size: no cell on the ray thicker than reach / 30, and no jump between neighbours above 1.2.
 """
 from __future__ import annotations
 
@@ -31,6 +37,55 @@ def read_su2(path: str):
     return pts, markers
 
 
+def read_elements(path: str) -> list[tuple[int, ...]]:
+    """Vertex indices of every 2D element (triangles and quads)."""
+    nverts = {"5": 3, "9": 4}
+    with open(path) as f:
+        lines = f.read().split("\n")
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("NELEM"))
+    n = int(lines[i].split("=")[1])
+    rows = (ln.split() for ln in lines[i + 1:i + 1 + n])
+    return [tuple(map(int, r[1:1 + nverts[r[0]]])) for r in rows]
+
+
+def ray_cell_sizes(pts: np.ndarray, elems: list[tuple[int, ...]], cy: float = 0.0,
+                   x_wall: float = -4.5) -> np.ndarray:
+    """Heights off the wall [m] where cell faces cross the ray y = cy, x <= x_wall.
+
+    Sorted from the wall out; np.diff gives the cell sizes. In triangles the crossings
+    bunch up, which can only make the growth ratio look worse, never better.
+    """
+    edges = {tuple(sorted((e[k], e[(k + 1) % len(e)]))) for e in elems for k in range(len(e))}
+    e = np.array(sorted(edges))
+    a, b = pts[e[:, 0]], pts[e[:, 1]]
+    da, db = a[:, 1] - cy, b[:, 1] - cy
+    tol = 1e-9
+    on = np.abs(pts[:, 1] - cy) <= tol
+    cross = (np.abs(da) > tol) & (np.abs(db) > tol) & (da * db < 0)
+    t = da[cross] / (da[cross] - db[cross])
+    x = np.concatenate([pts[on, 0], a[cross, 0] + t * (b[cross, 0] - a[cross, 0])])
+    d = np.sort(x_wall - x[x <= x_wall + tol])
+    return d[np.r_[True, np.diff(d) > 1e-8]]
+
+
+def shock_layer_gate(heights: np.ndarray, reach: float = 2.5, min_cells: int = 30,
+                     max_growth: float = 1.2) -> dict:
+    """Shock-layer resolution on the stagnation ray, out to `reach` from the wall [m]."""
+    h = np.diff(heights)
+    n = int(np.searchsorted(heights[:-1], reach - 1e-9))  # cells starting inside reach
+    h = h[:n]
+    covered = n > 1 and heights[n] >= reach - 1e-9
+    growth = np.maximum(h[1:] / h[:-1], h[:-1] / h[1:]) if n > 1 else np.array([np.inf])
+    return {
+        "cells": n,
+        "cells_in_band": int(np.sum((heights[:n] >= 0.5) & (heights[:n] < 1.5))),
+        "max_size": float(h.max()) if n else math.inf,
+        "max_growth": float(growth.max()),
+        "ok": bool(covered and n >= min_cells and h.max() <= reach / min_cells
+                   and growth.max() <= max_growth * (1 + 1e-6)),
+    }
+
+
 def first_cell_heights(pts: np.ndarray, wall_nodes: np.ndarray) -> np.ndarray:
     """Distance from each wall node to its nearest off-wall node [m]."""
     others = np.setdiff1d(np.arange(len(pts)), wall_nodes)
@@ -45,6 +100,8 @@ def main() -> None:
     ap.add_argument("--v", type=float, default=6858.0, help="flight speed [m/s]")
     ap.add_argument("--alpha", type=float, default=65.0, help="crossflow uses V sin(alpha)")
     ap.add_argument("--t-wall", type=float, default=1500.0)
+    ap.add_argument("--reach", type=float, default=2.5,
+                    help="shock-layer gate: distance off the wall [m], twice the expected standoff")
     a = ap.parse_args()
 
     pts, markers = read_su2(a.mesh)
@@ -57,6 +114,18 @@ def main() -> None:
     re = wall_cell_reynolds(atmosphere(a.h).rho, a.v * math.sin(math.radians(a.alpha)), a.t_wall, dy)
     print(f"wall edge length: {min(edges):.4f} to {max(edges):.4f} m")
     print(f"first-cell height: {d.min():.3e} to {dy:.3e} m -> worst Re_cell ~ {re:.2f} (gate: <~ 1)")
+
+    r = np.hypot(*pts[wall_nodes].T)
+    if np.ptp(r) > 1e-6:
+        print("shock layer: not checked (the gate is for the circular cross slice)")
+        return
+    x_wall = -float(r.mean())
+    at_stag = np.abs(pts[wall_nodes] - [x_wall, 0.0]).max(axis=1).min() < 1e-9
+    print(f"wall node at the stagnation point: {'yes' if at_stag else 'no'}")
+    g = shock_layer_gate(ray_cell_sizes(pts, read_elements(a.mesh), x_wall=x_wall), a.reach)
+    print(f"shock layer to {a.reach} m: {g['cells']} cells, {g['cells_in_band']} between 0.5 and "
+          f"1.5 m, largest {g['max_size']:.3f} m (gate: <= {a.reach / 30:.3f}), growth up to "
+          f"{g['max_growth']:.3f} (gate: <= 1.2) -> {'PASS' if g['ok'] else 'FAIL'}")
 
 
 if __name__ == "__main__":
