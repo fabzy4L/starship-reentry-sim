@@ -17,9 +17,11 @@ Why `vol_solution.vtu` instead of `surface.csv`:
 Two readings that look like checks and are not (found 2026-12-28 on the O-grid runs):
   * SU2 v8.6.0 writes `Y_Plus` as zeros everywhere in this NEMO case. An all-zero array is
     treated as missing, and y+ is computed from the solution instead (`wall_y_plus`).
-  * `maxHF` in `history.csv` is the hottest wall point, not the stagnation point. In the
-    first-order runs it sat at 75 deg, near 1.9x the stagnation value, so 0.19-0.20 MW/m^2
-    there is not agreement with the 0.196 target. The table prints the peak and its angle.
+  * `maxHF` in `history.csv` is not the stagnation value, nor any point on the wall. It is
+    (sum of q^8)^(1/8) over the wall nodes, checked on three finished runs, so it sits above
+    the hottest node and grows with the node count. It read 0.17-0.19 MW/m^2 in runs whose
+    stagnation q_w was 0.08, which is not agreement with the 0.196 target. The table prints
+    the hottest wall node and its angle instead.
 
 Where q_w is sampled: the wall node nearest (cx - R, cy). The current cross-section meshes
 have a node exactly there at every scale; the grids before 2026-12-28 did not, and their
