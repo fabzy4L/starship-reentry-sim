@@ -79,12 +79,14 @@ TILED = {
 
 
 # Total hemispherical emissivity of 316L while it oxidizes in low-pressure air, against temperature [K].
-# L. Barka, doctoral thesis, Perpignan 2018 (HAL tel-02052241), Table 5.15, samples 3G, 6G and 10G.
-# Read from extracted text and not yet checked against the PDF. There is no 304L value in that work.
+# L. Barka, doctoral thesis, Perpignan 2018 (HAL tel-02052241), Table 5.15 (printed p. 154),
+# checked against the page. The author gives 5 % precision. There is no 304L value in that work. 4G is
+# 300 Pa in Table 5.15 and 2000 Pa in Table 5.16; 10G has more points than the five used here.
 EMISSIVITY_316L = {
     "3G, 300 Pa": ((1163, 1279, 1367, 1468), (0.38, 0.63, 0.70, 0.82)),
     "6G, 2000 Pa": ((1208, 1294, 1327, 1389, 1456), (0.50, 0.67, 0.75, 0.80, 0.85)),
-    "10G, 300 Pa": ((1220, 1251, 1409, 1507), (0.36, 0.46, 0.63, 0.72)),
+    "10G, 300 Pa": ((1220, 1251, 1280, 1409, 1507), (0.36, 0.46, 0.42, 0.63, 0.72)),
+    "4G": ((1159, 1179, 1204, 1285, 1494, 1564), (0.45, 0.71, 0.73, 0.82, 0.80, 0.88)),
 }
 
 
