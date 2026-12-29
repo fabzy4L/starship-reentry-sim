@@ -17,6 +17,9 @@ def sutton_graves(rho: float, v: float, r_n: float) -> float:
     """Stagnation-point convective heat flux on a sphere [W/m^2].
 
     q = k * sqrt(rho / R_n) * V^3, cold-wall, laminar, equilibrium air.
+    Sutton & Graves (1971), NASA TR R-376: axisymmetric bodies, 2.3-116 MJ/kg, 0.001-100 atm,
+    walls at 300 and 1111 K. This short form assumes a fully catalytic wall and h_w << h_0
+    (NASA TFAWS 2012 aerothermodynamics course); for a hot wall multiply by 1 - h_w/h_0.
     """
     return K_SUTTON_GRAVES_EARTH * math.sqrt(rho / r_n) * v**3
 
@@ -25,7 +28,8 @@ def cylinder_stagnation_line(q_sphere: float) -> float:
     """Stagnation-line heating on an infinite cylinder of the same radius.
 
     Fay-Riddell scaling: velocity gradient for a 2D cylinder gives
-    roughly q_cyl ~ q_sphere / sqrt(2).
+    roughly q_cyl ~ q_sphere / sqrt(2). Fitted boundary-layer solutions differ from that
+    ratio by about 5 % (NTRS 19900008232, eqs. 32 and 36a).
     """
     return q_sphere / math.sqrt(2.0)
 
@@ -44,7 +48,9 @@ def billig_standoff(r_n: float, mach: float, body: str = "cylinder") -> float:
 
     sphere:   Delta/R = 0.143 exp(3.24 / M^2)
     cylinder: Delta/R = 0.386 exp(4.67 / M^2)
-    Real-gas (dissociating) shock layers are thinner by roughly 30-50 %.
+    Real-gas (dissociating) shock layers are thinner by roughly 30-50 %: the HEG shock-tunnel
+    cylinder (45 mm radius, air) measured 35 % at 4.8 km/s and 44 % at 6.0 km/s (Karl et al.
+    2003, quoted in arXiv:2611.19410). Not checked for a body as large as this one.
     """
     if body == "sphere":
         return r_n * 0.143 * math.exp(3.24 / mach**2)

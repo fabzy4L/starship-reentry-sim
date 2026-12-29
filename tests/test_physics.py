@@ -162,6 +162,17 @@ def test_shock_layer_gate_rejects_the_grid_that_lost_the_shock():
     assert not gate(np.arange(0, 2.0, 0.04))["ok"]  # stops short of the reach
 
 
+def test_billig_cylinder_matches_hornung():
+    """Billig's M -> infinity constant against Hornung's Euler fits, eps = 1/6 at gamma = 1.4.
+
+    Delta/R = 2.14 eps (1 + eps/2) and 2.32 eps (Hornung 2019, arXiv:1906.06604).
+    """
+    eps = 1 / 6
+    limit = billig_standoff(1.0, 1e6)
+    assert limit == pytest.approx(2.14 * eps * (1 + eps / 2), rel=0.005)
+    assert limit == pytest.approx(2.32 * eps, rel=0.005)
+
+
 def test_billig_shock_shape_hand_check():
     # On the nose ray it returns the standoff; at x = 0 (90 deg) the hyperbola inverts by hand:
     # sqrt(1 + y^2 t^2 / Rc^2) = 1 + (R + D) t^2 / Rc, with t = tan(asin(1/M)).

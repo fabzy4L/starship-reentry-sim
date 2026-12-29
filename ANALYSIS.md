@@ -162,19 +162,28 @@ The CFD standoff and q_w both come in low. The saved fields were checked for the
 For the standoff, the target is the first suspect. The solution conserves what it should: the mass
 flowing through the shock layer matches the mass entering it to 3.1, 1.5 and 0.75 % at 15° on the coarse,
 medium and fine grids, halving with each refinement, and total enthalpy is constant through the layer. The
-standoff also agrees with the solution's own gas density. Scaling Billig's perfect-gas value by the
-inverse of the density ratio lands within 5 % of the fine-grid standoff. That scaling is approximate, but it
-says the shock is close because the modelled gas is compressed more than the 30–50 % thinning rule allows.
-The rule has no source in this repo. Whether the compression is right is a separate question, and the
-equilibrium-air calculation below would answer it independently of SU2.
+standoff also agrees with the solution's own gas density. Hornung's cylinder fit, Δ/R = 2.14 ε(1 + ε/2)
+[1], where ε is the freestream density over the average density along the stagnation line, lands within 5 %
+of the fine-grid shock position at half density rise (0.688 m). His earlier linear fit, 2.32 ε, lands within
+1 %. At γ = 1.4 both fits reproduce Billig's perfect-gas constant of 0.386. This shows the standoff is
+consistent with the density, not that the density is right.
 
-For q_w, two assumptions in the 0.196 MW/m² target do not match the CFD wall. Sutton–Graves is a cold-wall
-correlation, and the wall here is at 1500 K, which lowers the driving enthalpy by about 8 % and the
-estimate to about 0.18. It also assumes the energy held in dissociated air is released by the time the gas
-reaches the wall. SU2's default wall is non-catalytic, and the energy still held by the gas at that wall is
-more than the whole gap. How much of it a recombining wall would deliver is not known: the run meant to
-show it was still falling 2 % per 1,000 iterations when it ended at 40,000. The first-order scheme is the
-other candidate. The targets are left as they were.
+The 30–50 % thinning rule is not wrong everywhere. The cylinder tested in the HEG shock tunnel (45 mm
+radius, air) had measured standoffs of 10.3 mm at 5,956 m/s and 11.9 mm at 4,776 m/s [2], which is 44 % and
+35 % below Billig. The fine grid here is 59 % below. The product of density and radius, which sets how
+close the gas gets to equilibrium, is 13 times larger here than in the faster HEG case, and gas closer to
+equilibrium is denser. The rule may not stretch that far. The equilibrium-air calculation below would test
+this independently of SU2.
+
+For q_w, the 0.196 MW/m² target reproduces from the original Sutton–Graves form [3], which gives 0.198 for a
+cold wall. That correlation assumes a fully catalytic wall and a wall enthalpy much smaller than the
+stream's [4]. At the 1500 K wall used here it gives 0.18, so the fine grid is about 15 % low rather than
+21 %. The non-catalytic wall is a weaker explanation than it first looked. In the faster HEG case, published
+non-catalytic solutions, SU2-NEMO among them, are only 5–8 % below the measured heating [2], and they sit
+about 20 % above this same correlation, where the run here sits 15 % below it. HEG has a colder wall, a much
+lower Reynolds number and a partly dissociated freestream, so the two are not directly comparable, but the
+contrast points at this run. The first-order scheme and the unfinished rise in wall heat are now the first
+suspects. The targets are left as they were.
 
 The largest open number is the post-shock temperature. Perfect gas gives 18,900 K at the crossflow
 Mach number; the surrogate uses 6,700 K, set by hand as an equilibrium-air estimate. The difference
@@ -207,3 +216,12 @@ density ratio that sets the real-gas standoff, replacing the 30–50 % rule of t
 Code review, the fixes and this write-up were done with Claude Code (Anthropic) as an assistant.
 The correlation and trajectory numbers can be regenerated with `python scripts/analysis_runs.py`; the
 CFD numbers need the SU2 runs described above.
+
+## References
+
+1. Hornung, H. G. (2019), Hypersonic flow over a wedge in the detached shock range, arXiv:1906.06604. The
+   linear fit is from Hornung (1972), J. Fluid Mech. 53, 149–176, as quoted there.
+2. Dhib, R. et al. (2026), arXiv:2611.19410, Tables 2 and 3 and section 8.1. Measurements from Karl et al.
+   (2003), SU2-NEMO values from Maier et al. (2021), Aerospace 8(7), 193, both as quoted there.
+3. Sutton, K. and Graves, R. A. (1971), NASA TR R-376, K = 0.1113 for air (Table II).
+4. NASA TFAWS 2012 aerothermodynamics course, stagnation-point heating, slides 17 and 18.
