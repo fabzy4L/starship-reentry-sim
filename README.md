@@ -46,6 +46,7 @@ python scripts/init_shock_layer.py cfd/su2/mesh_starship_2d_cross.su2 cfd/su2/st
 python scripts/analysis_runs.py                   # trajectory and correlation numbers in ANALYSIS.md
 python scripts/sensitivity.py                     # what the assumed inputs do to the results
 python scripts/tps_analysis.py                    # tile + steel skin conduction, ANALYSIS_tps.md
+python scripts/entry_environment.py               # surface pressure and heating against time, for coupon tests
 ```
 `init_shock_layer.py` writes the rough shock layer the cross-section case starts from. From a uniform
 freestream the shock stays stuck to the wall, so stage 1 needs that file. Then, in `cfd/su2/`: run

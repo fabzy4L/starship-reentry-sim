@@ -78,3 +78,13 @@ def test_scaled_material_and_heating():
     less, _ = tps.run_case(0.0, bare=True, t_total=300.0, dt=5.0, q_scale=0.82)
     assert less.q_in[-1] == pytest.approx(0.82 * full.q_in[-1])
     assert less.T_surf.max() < full.T_surf.max()
+
+
+def test_entry_environment_at_peak_heating():
+    import entry_environment as ee
+
+    s = ee.summary(ee.environment(0.0))
+    # Hand: rho V_n^2 = 1.981e-4 * 6215.5^2 = 7653 Pa, plus 13 Pa static
+    assert s["pressure_at_peak_heating_kPa"] == pytest.approx(7.666, rel=2e-3)
+    saved = json.loads((ROOT / "docs" / "entry_environment.json").read_text())["bank_0"]
+    assert saved["pressure_at_peak_heating_kPa"] == pytest.approx(s["pressure_at_peak_heating_kPa"])
