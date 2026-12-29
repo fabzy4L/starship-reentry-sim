@@ -63,8 +63,7 @@ def test_starting_field_resolves_the_thin_first_cell():
 @pytest.mark.parametrize("scale", [2.0, 1.0, 0.5])
 def test_grids_pass_the_gates(tmp_path, scale):
     pytest.importorskip("gmsh")
-    from check_mesh import (RAYS_DEG, first_cell_heights, ray_cell_sizes_at, read_elements,
-                            read_su2, shock_layer_gate)
+    from check_mesh import RAYS_DEG, first_cell_heights, ray_cell_sizes_at, read_elements, read_su2, shock_layer_gate
 
     from reentry.correlations import billig_shock_shape, wall_cell_reynolds
     from reentry.mesh import build_mesh

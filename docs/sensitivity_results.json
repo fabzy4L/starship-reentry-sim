@@ -1,0 +1,227 @@
+{
+  "note": "one input at a time from the base case; ranges are assumptions",
+  "trajectory": {
+    "base": {
+      "peak_q_MW_m2": 0.2273704938100893,
+      "peak_t_wall_K": 1473.7569313182637,
+      "peak_g": 3.015065360394696,
+      "reached_10_km": true
+    },
+    "mass=100000": {
+      "peak_q_MW_m2": 0.20787347368919193,
+      "peak_t_wall_K": 1441.0933123890152,
+      "peak_g": 2.970471684716781,
+      "reached_10_km": true
+    },
+    "mass=160000": {
+      "peak_q_MW_m2": 0.26191282389483883,
+      "peak_t_wall_K": 1526.7977989128283,
+      "peak_g": 3.062392754267912,
+      "reached_10_km": true
+    },
+    "cd=1.1": {
+      "peak_q_MW_m2": 0.2468339566558711,
+      "peak_t_wall_K": 1504.3315384593277,
+      "peak_g": 3.0461562365349195,
+      "reached_10_km": true
+    },
+    "cd=1.5": {
+      "peak_q_MW_m2": 0.2119209288823898,
+      "peak_t_wall_K": 1448.057464340427,
+      "peak_g": 2.980920314294142,
+      "reached_10_km": true
+    },
+    "ref_area=350": {
+      "peak_q_MW_m2": 0.24279483549591585,
+      "peak_t_wall_K": 1498.139295690237,
+      "peak_g": 3.0407297916668337,
+      "reached_10_km": true
+    },
+    "ref_area=450": {
+      "peak_q_MW_m2": 0.21457499799168078,
+      "peak_t_wall_K": 1452.5701447765455,
+      "peak_g": 2.9874924860002174,
+      "reached_10_km": true
+    },
+    "lift_to_drag=0.15": {
+      "peak_q_MW_m2": 0.2492889518415919,
+      "peak_t_wall_K": 1508.0581648065954,
+      "peak_g": 3.7267433948000805,
+      "reached_10_km": true
+    },
+    "lift_to_drag=0.35": {
+      "peak_q_MW_m2": 0.2088295853574808,
+      "peak_t_wall_K": 1442.7475349583044,
+      "peak_g": 2.4211487147225026,
+      "reached_10_km": true
+    },
+    "v0=7400": {
+      "peak_q_MW_m2": 0.2456832243644196,
+      "peak_t_wall_K": 1502.575178127034,
+      "peak_g": 3.3651574637361867,
+      "reached_10_km": true
+    },
+    "v0=7800": {
+      "peak_q_MW_m2": 0.18569217220025008,
+      "peak_t_wall_K": 1401.008381845394,
+      "peak_g": 2.9147873517574894,
+      "reached_10_km": true
+    },
+    "gamma0_deg=-1.6": {
+      "peak_q_MW_m2": 0.2423344894241888,
+      "peak_t_wall_K": 1497.4286612991648,
+      "peak_g": 3.0311825767039493,
+      "reached_10_km": true
+    },
+    "gamma0_deg=-1": {
+      "peak_q_MW_m2": 0.2207482713448286,
+      "peak_t_wall_K": 1462.9068121799849,
+      "peak_g": 3.004602258687418,
+      "reached_10_km": true
+    },
+    "emissivity=0.8": {
+      "peak_q_MW_m2": 0.2273704938100893,
+      "peak_t_wall_K": 1496.2635465208245,
+      "peak_g": 3.015065360394696,
+      "reached_10_km": true
+    },
+    "emissivity=0.9": {
+      "peak_q_MW_m2": 0.2273704938100893,
+      "peak_t_wall_K": 1452.8472802829565,
+      "peak_g": 3.015065360394696,
+      "reached_10_km": true
+    },
+    "sweep_exponent=1.1": {
+      "peak_q_MW_m2": 0.23649601130235645,
+      "peak_t_wall_K": 1488.32675694852,
+      "peak_g": 3.015065360394696,
+      "reached_10_km": true
+    },
+    "sweep_exponent=1.5": {
+      "peak_q_MW_m2": 0.2273704938100893,
+      "peak_t_wall_K": 1473.7569313182637,
+      "peak_g": 3.015065360394696,
+      "reached_10_km": true
+    }
+  },
+  "tile_4cm": {
+    "base": {
+      "peak_surface_K": 1439.874408024955,
+      "peak_skin_K": 284.61012406049804,
+      "peak_bondline_K": 285.4408265969567
+    },
+    "tile k x0.5": {
+      "peak_surface_K": 1444.3820876056607,
+      "peak_skin_K": 266.54655108286227,
+      "peak_bondline_K": 266.7322587212254
+    },
+    "tile k x2": {
+      "peak_surface_K": 1433.4275752135547,
+      "peak_skin_K": 316.5598918244582,
+      "peak_bondline_K": 332.1780599284505
+    },
+    "tile density 350 kg/m3": {
+      "peak_surface_K": 1431.1085427593987,
+      "peak_skin_K": 280.7894707239324,
+      "peak_bondline_K": 281.00535023470223
+    },
+    "tile c -20 %": {
+      "peak_surface_K": 1441.5085484588021,
+      "peak_skin_K": 285.1533070340507,
+      "peak_bondline_K": 286.55831038194236
+    },
+    "tile c +20 %": {
+      "peak_surface_K": 1438.3900266294697,
+      "peak_skin_K": 284.05394169732267,
+      "peak_bondline_K": 284.6552473786013
+    },
+    "felt k 0.05": {
+      "peak_surface_K": 1439.8744080293186,
+      "peak_skin_K": 283.93355933979535,
+      "peak_bondline_K": 293.91021083203924
+    },
+    "felt k 0.3": {
+      "peak_surface_K": 1439.8744080198162,
+      "peak_skin_K": 285.07003275208723,
+      "peak_bondline_K": 285.13408743903346
+    },
+    "steel c -10 %": {
+      "peak_surface_K": 1439.8744080249721,
+      "peak_skin_K": 287.7762281869065,
+      "peak_bondline_K": 288.4890675238644
+    },
+    "steel c +10 %": {
+      "peak_surface_K": 1439.8744080249412,
+      "peak_skin_K": 281.93558692712526,
+      "peak_bondline_K": 282.908737812836
+    },
+    "heating x0.82": {
+      "peak_surface_K": 1370.0115956478635,
+      "peak_skin_K": 280.47499311625825,
+      "peak_bondline_K": 281.2650403759433
+    },
+    "cells halved": {
+      "peak_surface_K": 1439.8909651206554,
+      "peak_skin_K": 284.66789312646193,
+      "peak_bondline_K": 285.49990519680716
+    }
+  },
+  "bare_skin": {
+    "base": {
+      "peak_skin_K": 1431.4367376007697,
+      "time_in_range_s": 512.6721491644983,
+      "time_in_425_900C_s": 559.8743189847744,
+      "scheil_304_10min_nose": 0.3809126572180155,
+      "scheil_304_1h_nose": 0.06348544286966923
+    },
+    "heating x0.82": {
+      "peak_skin_K": 1319.361237589881,
+      "time_in_range_s": 518.508444617561,
+      "time_in_425_900C_s": 573.5297185257829,
+      "scheil_304_10min_nose": 0.3855587294913976,
+      "scheil_304_1h_nose": 0.06425978824856626
+    },
+    "emissivity 0.3": {
+      "peak_skin_K": 1549.035854289855,
+      "time_in_range_s": 822.0886605273841,
+      "time_in_425_900C_s": 892.0439912927308,
+      "scheil_304_10min_nose": 0.6088551898783279,
+      "scheil_304_1h_nose": 0.10147586497972132
+    },
+    "emissivity 0.8": {
+      "peak_skin_K": 1321.9237005896332,
+      "time_in_range_s": 346.8109457727311,
+      "time_in_425_900C_s": 404.391813173112,
+      "scheil_304_10min_nose": 0.2555172569304618,
+      "scheil_304_1h_nose": 0.0425862094884103
+    },
+    "skin 3 mm": {
+      "peak_skin_K": 1520.346635916927,
+      "time_in_range_s": 391.63107560214047,
+      "time_in_425_900C_s": 430.2465998652871,
+      "scheil_304_10min_nose": 0.2914790172417755,
+      "scheil_304_1h_nose": 0.048579836206962594
+    },
+    "skin 5 mm": {
+      "peak_skin_K": 1348.5731486854852,
+      "time_in_range_s": 636.050649140062,
+      "time_in_425_900C_s": 695.3481430714427,
+      "scheil_304_10min_nose": 0.4723359801136128,
+      "scheil_304_1h_nose": 0.0787226633522688
+    },
+    "steel c -10 %": {
+      "peak_skin_K": 1466.4808516483179,
+      "time_in_range_s": 464.1994976417888,
+      "time_in_425_900C_s": 507.4844396819102,
+      "scheil_304_10min_nose": 0.345185468539177,
+      "scheil_304_1h_nose": 0.05753091142319617
+    },
+    "steel c +10 %": {
+      "peak_skin_K": 1397.4466109393732,
+      "time_in_range_s": 561.4687995741523,
+      "time_in_425_900C_s": 613.1016199603685,
+      "scheil_304_10min_nose": 0.4170205985882052,
+      "scheil_304_1h_nose": 0.06950343309803421
+    }
+  }
+}

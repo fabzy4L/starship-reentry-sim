@@ -2,13 +2,15 @@
 and (cross slice) resolution in the shock layer.
 
 Measures the first-cell height at every wall node as the distance to the nearest off-wall
-node. The gate uses the tallest one, so a gap in the boundary layer anywhere fails. Prints the wall cell Reynolds number it gives at a trajectory point
+node. The gate uses the tallest one, so a gap in the boundary layer anywhere fails. Prints the
+wall cell Reynolds number it gives at a trajectory point
 (hand estimate from reentry.correlations.wall_cell_reynolds, not a solver output).
 
 The shock-layer gate walks the stagnation ray (y = cy, upstream of the circle) cell by cell
 from the wall to twice the expected standoff. Counting cells is not enough: the grid
 used before 2026-12-28 had 47 inside 2.5 m at the coarse level, with two of them where the
-shock stands. So the gate is on size: no cell on the ray thicker than reach / 30, and no jump between neighbours above 1.2.
+shock stands. So the gate is on size: no cell on the ray thicker than reach / 30, and no jump
+between neighbours above 1.2.
 
 The same gate runs on rays at 0, 30, 60 and 90 deg from stagnation, because the shock moves
 away from the body round the shoulder. A first O-grid refined to a constant 2.5 m passed at

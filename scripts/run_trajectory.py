@@ -39,9 +39,12 @@ def main() -> None:
 
     os.makedirs(a.outdir, exist_ok=True)
     fig, ax = plt.subplots(1, 3, figsize=(14, 4), dpi=130)
-    ax[0].plot(res.v / 1e3, res.h / 1e3); ax[0].set(xlabel="V [km/s]", ylabel="h [km]", title="Altitude-velocity")
-    ax[1].plot(res.t, res.q_conv / 1e6); ax[1].set(xlabel="t [s]", ylabel="q [MW/m²]", title="Stagnation-line heat flux")
-    ax[2].plot(res.t, res.g_load); ax[2].set(xlabel="t [s]", ylabel="g", title="Sensed deceleration")
+    ax[0].plot(res.v / 1e3, res.h / 1e3)
+    ax[0].set(xlabel="V [km/s]", ylabel="h [km]", title="Altitude-velocity")
+    ax[1].plot(res.t, res.q_conv / 1e6)
+    ax[1].set(xlabel="t [s]", ylabel="q [MW/m²]", title="Stagnation-line heat flux")
+    ax[2].plot(res.t, res.g_load)
+    ax[2].set(xlabel="t [s]", ylabel="g", title="Sensed deceleration")
     for x in ax:
         x.grid(alpha=0.3)
     fig.tight_layout()

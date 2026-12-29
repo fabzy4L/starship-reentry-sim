@@ -1,8 +1,11 @@
 # starship-reentry-sim
 
 Belly-first hypersonic reentry of a Starship-like lifting cylinder, from back-of-envelope
-correlations up to a thermochemical non-equilibrium CFD case. Write-up of the first pass:
-[ANALYSIS.md](ANALYSIS.md).
+correlations up to a thermochemical non-equilibrium CFD case. Write-ups: [ANALYSIS.md](ANALYSIS.md)
+(trajectory, correlations, CFD) and [ANALYSIS_tps.md](ANALYSIS_tps.md) (tile and stainless skin).
+
+**Status, 2026-12-29:** the correlations and trajectory reproduce from scripts. The CFD is first order, not
+grid-converged and not yet compared with an experiment, so it is work in progress, not a result to use.
 
 | Tier | Module | Output |
 |---|---|---|
@@ -40,7 +43,8 @@ python scripts/make_mesh.py --section cross       # hull cross-section (validati
 python scripts/make_mesh.py --section side        # side view at alpha
 python scripts/check_mesh.py cfd/su2/mesh_starship_2d_cross.su2
 python scripts/init_shock_layer.py cfd/su2/mesh_starship_2d_cross.su2 cfd/su2/starship_2d_cross_s1.cfg --standoff 1.2 --out cfd/su2/init_cross.csv
-python scripts/analysis_runs.py                   # numbers and figures in ANALYSIS.md
+python scripts/analysis_runs.py                   # trajectory and correlation numbers in ANALYSIS.md
+python scripts/sensitivity.py                     # what the assumed inputs do to the results
 python scripts/tps_analysis.py                    # tile + steel skin conduction, ANALYSIS_tps.md
 ```
 `init_shock_layer.py` writes the rough shock layer the cross-section case starts from. From a uniform
@@ -50,6 +54,8 @@ stage 1, then stage 2 (it restarts from stage 1).
 mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg
 mpirun -n 4 SU2_CFD starship_2d_cross_s2.cfg
 ```
+`python scripts/cfd_results.py coarse=DIR medium=DIR fine=DIR` turns finished runs into the CFD table, the
+conservation checks and the figure in ANALYSIS.md.
 
 ## Default run
 

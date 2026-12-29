@@ -1,6 +1,6 @@
 # Tile and stainless skin, 1D thermal and metallurgical estimate
 
-Fabian Alvarez-Primo, 2026-12-21. Every number below comes from `docs/tps_results.json`, produced by `scripts/tps_analysis.py`.
+Fabian Alvarez-Primo, 2026-12-21, revised 2026-12-29. The results come from `docs/tps_results.json`, produced by `scripts/tps_analysis.py`, and the sensitivity tables from `docs/sensitivity_results.json`, produced by `scripts/sensitivity.py`. `tests/test_documents.py` checks the tables against those files.
 
 Corrected 2026-12-24. Bond-line temperatures were read at the centre of the last tile cell; they are now the temperature at the tile/felt interface, which lowers the bond-line peaks in the tables below by up to 94 K (1 cm tile, bank 60). The hot-wall factor also returned full heating below about 400 m/s when the wall was hotter than the gas; it now returns zero. That moves tiled skin peaks by 0.14 K or less.
 
@@ -10,7 +10,7 @@ The trajectory model in this repo gives a radiative-equilibrium wall temperature
 
 ## Methods
 
-Stack, outside to inside: silica tile (assumed 0.2 to 6 cm, base 4 cm), felt/gap 3 mm, 304L skin 4 mm. A one-dimensional stagnation-line column, so a lower bound on lateral effects and an upper bound on nothing else.
+Stack, outside to inside: silica tile (assumed 0.2 to 6 cm, base 4 cm), felt/gap 3 mm, 304L skin 4 mm. A one-dimensional column at the stagnation line, so lateral conduction is ignored.
 
 Solver: backward Euler finite volumes with a massless surface node carrying q_in(t) − εσT⁴ (ε = 0.85, sink at 0 K), Newton iteration on the full system (tridiagonal Jacobian). The cell state is enthalpy, so energy is conserved to solver tolerance whatever the property laws. Time step 1 s; 0.5 s changes peak surface temperature by 0.02 K and peak skin temperature by 0.005 K. This is not the explicit single-slab, fixed-surface-temperature solver of STUDY.md unit S5, which is my own separate exercise. That solver and this one overlap on a single layer with constant properties and a fixed surface temperature, so the two can be checked against each other.
 
@@ -18,9 +18,9 @@ Heating: q_in(t) is the swept-cylinder stagnation-line flux from `reentry.trajec
 
 Back boundary: adiabatic (empty main tank), or held at 100 K (header-tank region; 90 to 112 K, assumed). In the held case the boundary is an infinite sink, so the heat drawn is reported as a flux and not limited by boiling.
 
-Materials: all values are assumed, labelled in `tps.PROPERTY_STATUS`. None was checked against a primary table in this session. Tile k = 0.03 + 6e-11 T³ W/(m K), ρ = 144 kg/m³, c = 750 + 0.35 (T − 300) J/(kg K); felt k = 0.10; 304L k = 14.9 + 0.0126 (T − 300), ρ = 7,900, c = 500 + 0.15 (T − 300). Ranges: tile k ×0.5 to ×2, tile ρ 140 to 350 kg/m³, steel properties ±10 %.
+Materials: values are assumed unless a source is given in `tps.PROPERTY_STATUS`. NASA's TPSX database entry for Shuttle LI-900 tile gives, at standard conditions, a density of 144 kg/m³, a through-thickness conductivity of 0.048 ± 0.009 W/(m K) and a specific heat of 628 ± 84 J/(kg K). The density here matches; the conductivity formula gives 0.032 at 300 K and the specific heat 750, both inside the ranges run below. The steel values have not been checked against a table. Tile k = 0.03 + 6e-11 T³ W/(m K), ρ = 144 kg/m³, c = 750 + 0.35 (T − 300) J/(kg K); felt k = 0.10; 304L k = 14.9 + 0.0126 (T − 300), ρ = 7,900, c = 500 + 0.15 (T − 300). Ranges: tile k ×0.5 to ×2, tile ρ 140 to 350 kg/m³, steel properties ±10 %.
 
-Metallurgy: sensitization range taken as 425 to 815 °C (698 to 1,088 K), an assumed literature-typical range (commonly quoted up to about 850 °C), not verified here. Time in range uses the mean skin temperature. Scheil additivity, Σ Δt / t_c(T), after Scheil (1935), doi:10.1002/srin.193500186, which gave it for austenite decomposition; applying it to carbide precipitation under a changing temperature is an approximation. The C-curve is ln t_c = ln t_nose + ((T − T_nose)/110 K)², T_nose = 900 K, infinite outside the range. Assumed and illustrative: t_nose = 600 s for 304 and 60,000 s for 304L. A sum of 1 marks onset.
+Metallurgy: sensitization range taken as 425 to 815 °C (698 to 1,088 K), a commonly quoted range. The Nickel Institute and IMOA guide *Practical Guidelines for the Fabrication of Austenitic Stainless Steels* gives 425 to 900 °C for chromium carbide in 200 and 300 series grades (section 3.3); both are run below. Time in range uses the mean skin temperature. Scheil additivity, Σ Δt / t_c(T), after Scheil (1935), doi:10.1002/srin.193500186, which gave it for austenite decomposition; applying it to carbide precipitation under a changing temperature is an approximation. The C-curve is ln t_c = ln t_nose + ((T − T_nose)/110 K)², T_nose = 900 K, infinite outside the range. Assumed and illustrative: t_nose = 600 s for 304 and 60,000 s for 304L. The same guide gives about one hour at the fastest temperature for 304 with 0.042 % carbon (section 12.1.7), so 600 s is the short end. A sum of 1 marks onset.
 
 Bond-line temperature is the tile/felt interface value from the two adjacent half-cell conductances.
 
@@ -64,13 +64,44 @@ Yield strength against temperature: not reported. I did not have a verified hand
 
 Cryogenic side: with an assumed total contraction of 0.26 to 0.29 % from 293 K to 90 K for 304 stainless (NIST cryogenic data not reachable this session, so this is a range to be checked, not a value), a 9 m diameter hull ring shrinks by 23 to 26 mm. Austenitic stainless steels have a face-centred cubic structure and are reported not to show a ductile-to-brittle transition on cooling. The literature I would check this against is McHenry, "The Properties of Austenitic Stainless Steel at Cryogenic Temperatures", doi:10.1007/978-1-4613-3730-0_1, and Read and Reed, Cryogenics 1981, doi:10.1016/0011-2275(81)90175-2. I confirmed that both records exist; I did not read their text for this claim.
 
+### Sensitivity
+
+One input at a time, bank 0, adiabatic back, hot-wall heating. The ranges are assumed, and they show which input matters, not the uncertainty of the result.
+
+4 cm tile in place:
+
+| Change | Surface peak | Skin mean peak |
+|---|---|---|
+| Base | 1,440 K | 285 K |
+| Tile k × 0.5 / × 2 | 1,444 / 1,433 K | 266 / 317 K |
+| Tile density 350 kg/m³ | 1,431 K | 281 K |
+| Tile c −20 % / +20 % | 1,442 / 1,438 K | 285 / 284 K |
+| Felt k 0.05 / 0.3 W/(m K) | 1,440 / 1,440 K | 284 / 285 K |
+| Steel c −10 % / +10 % | 1,440 / 1,440 K | 288 / 282 K |
+| Heating × 0.82 | 1,370 K | 281 K |
+| Cells halved in every layer | 1,440 K | 285 K |
+
+Tile lost, bare 304L:
+
+| Change | Skin mean peak | Time in 425–815 °C | Time in 425–900 °C | Scheil sum, 304, 10 min nose | 1 h nose |
+|---|---|---|---|---|---|
+| Base | 1,431 K | 513 s | 560 s | 0.38 | 0.063 |
+| Heating × 0.82 | 1,319 K | 519 s | 574 s | 0.39 | 0.064 |
+| Emissivity 0.3 / 0.8 | 1,549 / 1,322 K | 822 / 347 s | 892 / 404 s | 0.61 / 0.26 | 0.10 / 0.043 |
+| Skin 3 mm / 5 mm | 1,520 / 1,349 K | 392 / 636 s | 430 / 695 s | 0.29 / 0.47 | 0.049 / 0.079 |
+| Steel c −10 % / +10 % | 1,466 / 1,397 K | 464 / 561 s | 507 / 613 s | 0.35 / 0.42 | 0.058 / 0.070 |
+
+The factor 0.82 is the ratio of non-catalytic to fully catalytic heating in one shock-tunnel computation (see the discussion). It changes the peak temperature of a bare skin by 112 K and the time in the sensitization range by about 1 %.
+
 ## Discussion
 
 With a tile of 2 cm or more under these assumed properties the steel stays below 320 K and nowhere near sensitization, so the metallurgical question only opens if the tile is thin or missing. The tile-loss case puts about 510 s in the range, and the answer then depends on the C-curve, which is assumed: a Scheil sum of 0.38 for 304 sits between no onset and onset within a one-decade change in t_nose (0.038 to 3.8). The 304L value is two orders below under the assumed factor of 100 on t_nose. That factor is illustrative, and the real ratio should come from measured TTS data for the actual heat.
 
-The surface material also changes the heating, which this model leaves out. Behind the shock the air is partly dissociated, and a surface that helps the atoms recombine takes up the energy they release. Tauber's NASA review (NTRS 19900008232) reports the Shuttle orbiter tiles as non-catalytic and describes metals as catalytic. The Sutton–Graves heating used here assumes a fully catalytic wall for both. That probably overstates the heating of an intact silica tile. For scale only: in a shock-tunnel cylinder test at 6 km/s, one group's non-catalytic heating was 18 % below its fully catalytic value (Knight et al. 2012, see [ANALYSIS.md](ANALYSIS.md)). Heating 18 % lower would bring the radiative-equilibrium tile temperature from 1,474 K to about 1,400 K. Whether a bare skin gets the same relief depends on its oxide.
+The surface material also changes the heating. Behind the shock the air is partly dissociated, and a surface that helps the atoms recombine takes up the energy they release. Tauber's NASA review (NTRS 19900008232) reports the Shuttle orbiter tiles as non-catalytic and describes metals as catalytic. The Sutton–Graves heating used here assumes a fully catalytic wall for both, which probably overstates the heating of an intact silica tile. In a shock-tunnel cylinder test at 6 km/s, one group's non-catalytic heating was 18 % below its fully catalytic value (Knight et al. 2012, see [ANALYSIS.md](ANALYSIS.md)). Used as a scale, that lowers the tile surface peak from 1,440 to 1,370 K.
 
-Published values of γ, the fraction of oxygen atoms striking a surface that recombine there, are mixed on this (review: Materials 2023, 16(5), 1774). The glass coating used on silica tiles rises from 0.008 at room temperature to 0.023 near 1,500 K. PM1000, a nickel-chromium superalloy, gives 0.21 to 0.23 at 1,499 to 1,611 K and 0.31 when pre-oxidized, about ten times the coating. But another study in the same review found steel alloys active and chromium oxide about as inert as quartz, and chromium oxide is what stainless steel is expected to grow. Stainless steel itself has been measured mostly at or near room temperature, with values from 0.002 to 0.35. No value was found for oxidized 304L near 1,400 K. So losing a tile may cost more than the comparison above shows, or not, and the sign rests on that missing number.
+For a bare skin the direction is not known. Published values of γ, the fraction of oxygen atoms striking a surface that recombine there, are mixed (review: Materials 2023, 16(5), 1774). The glass coating used on silica tiles rises from 0.008 at room temperature to 0.023 near 1,500 K. PM1000, a nickel-chromium superalloy, gives 0.21 to 0.23 at 1,499 to 1,611 K and 0.31 when pre-oxidized, about ten times the coating. But another study in the same review found steel alloys active and chromium oxide about as inert as quartz, and chromium oxide is what stainless steel is expected to grow. No value was found for oxidized 304L near 1,400 K. For the sensitization estimate this gap matters little: 18 % less heating changes the time in the range by about 1 %, because the skin crosses the range on the way up and again on the way down whatever its peak. It matters for the peak temperature. The assumed emissivity of the bare steel matters more than either, moving the time in range from 347 to 822 s.
+
+With the published one-hour nose instead of the assumed ten minutes, the Scheil sum for 304 stays at about 0.10 or less in every case run. On that curve a single entry would not sensitize the skin. Repeated entries with a lost tile are a different question, and so is what the carbides already formed do on the next cooling.
 
 Timing: the steel peak comes about 160 s to 4,500 s after peak surface heating, later for thicker tiles, so a thermal check made at peak heating misses it.
 
@@ -80,13 +111,14 @@ Timing: the steel peak comes about 160 s to 4,500 s after peak surface heating, 
 - One-dimensional, stagnation-line heating only. Flaps, hinge gaps, seams and lateral conduction are out of scope.
 - Constant-cp hot-wall factor, no shock-layer radiation, no tile oxidation, melting or ablation of the bare skin (1,431 to 1,458 K is close to the service limit of the alloy, so the bare-skin numbers are only a bound).
 - The held-temperature back boundary is an infinite sink and gives unphysical back fluxes for thin or missing tiles.
-- Scheil additivity on carbide precipitation is an approximation, the C-curves are not measured, and the sensitization range is not verified.
+- Scheil additivity on carbide precipitation is an approximation. The C-curves are assumed shapes tied to one published time, not measured curves for this steel.
+- The catalytic factor of 0.82 comes from one computation at other conditions. It is a scale for the effect, not a prediction for this vehicle.
 - No yield-strength result. The contraction value is an unverified range.
 - Heating is zero after 10 km.
 
 ## Conclusions
 
-Under assumed properties the model estimates a surface peak of 1,440 K (bank 0) and 1,481 K (bank 60) on a 4 cm tile, a steel skin peak of 285 K and 279 K occurring at 2,820 s and 2,727 s, and no time in the sensitization range for any tile of 0.2 cm or thicker. With the tile lost, the skin is estimated at 1,431 K to 1,458 K, with 510 s in the range and an assumed-curve Scheil sum of 0.38 for 304 and 0.0038 for 304L. These are estimates from assumed inputs and have not been checked against measurements.
+Under assumed properties the model estimates a surface peak of 1,440 K (bank 0) and 1,481 K (bank 60) on a 4 cm tile, a steel skin peak of 285 K and 279 K occurring at 2,820 s and 2,727 s, and no time in the sensitization range for any tile of 0.2 cm or thicker. With the tile lost, the skin is estimated at 1,431 K to 1,458 K, with 510 s in the range and an assumed-curve Scheil sum of 0.38 for 304 and 0.0038 for 304L; the published nose time brings the 304 value to 0.06. The time in range depends most on the emissivity of the bare steel and hardly at all on how much its surface recombines dissociated air. These are estimates from assumed inputs and have not been checked against measurements.
 
 ## Declarations
 

@@ -24,6 +24,19 @@ def sutton_graves(rho: float, v: float, r_n: float) -> float:
     return K_SUTTON_GRAVES_EARTH * math.sqrt(rho / r_n) * v**3
 
 
+K_TR376_AIR = 0.1113  # kg/(s m^1.5 atm^0.5), Sutton & Graves (1971), NASA TR R-376, Table II
+
+
+def sutton_graves_enthalpy(p_stag: float, r_n: float, h0: float, h_wall: float) -> float:
+    """Sphere stagnation heating [W/m^2] in the original form, q = K sqrt(p_s / R) (h_0 - h_w).
+
+    Sutton & Graves (1971), NASA TR R-376: gas mixtures in chemical equilibrium, 0.001-100 atm,
+    2.3-116 MJ/kg, walls at 300 and 1111 K. p_stag in Pa, enthalpies in J/kg. Unlike
+    sutton_graves it keeps the wall enthalpy, so it applies to a hot wall.
+    """
+    return K_TR376_AIR * math.sqrt(p_stag / 101325.0 / r_n) * (h0 - h_wall)
+
+
 def cylinder_stagnation_line(q_sphere: float) -> float:
     """Stagnation-line heating on an infinite cylinder of the same radius.
 

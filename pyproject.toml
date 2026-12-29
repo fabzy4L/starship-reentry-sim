@@ -22,4 +22,14 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
+# The study track is written by hand and is not linted.
+extend-exclude = ["src/reentry/study.py", "tests/test_study.py", "study"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "PLC0415"]
+ignore = ["B905"]  # zip() on lists built together
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLC0415"]
+"scripts/*" = ["PLC0415"]

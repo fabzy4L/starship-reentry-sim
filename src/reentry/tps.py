@@ -18,9 +18,10 @@ Jacobian: conductivity is evaluated at the current Newton iterate but its temper
 is left out of the Jacobian (quasi-Newton). Convergence is judged on the true residual, so the
 answer is unaffected; only the iteration count is.
 
-Property sources: see PROPERTY_STATUS. None of the material values below has been checked against
-a primary table in this session (the NIST cryogenic site was not reachable). They are typical
-handbook-order values and are labelled ASSUMED with a range. Starship's real stack is not public.
+Property sources: see PROPERTY_STATUS. The values are typical handbook-order numbers, labelled
+ASSUMED with a range. The tile was compared on 2026-12-29 with NASA's entry for Shuttle LI-900 tile
+(TPSX database, tpsx.arc.nasa.gov, material 1); the steel has not been checked against a table.
+scripts/sensitivity.py runs every range below. Starship's real stack is not public.
 """
 from __future__ import annotations
 
@@ -38,10 +39,11 @@ from .trajectory import EntryConditions, TrajectoryResult, VehicleConfig, simula
 CP_AIR = 1005.0  # J/(kg K), constant-cp air; assumed (real value rises to ~1200 at 1500 K)
 
 PROPERTY_STATUS = {
-    "tile_k": "ASSUMED, k = 0.03 + 6e-11 T^3 W/mK (0.04 at 300 K, 0.09 at 1000 K); range x0.5 to x2",
-    "tile_rho": "ASSUMED 144 kg/m3 (low-density silica fibre class); range 140 to 350",
-    "tile_c": "ASSUMED 750 + 0.35 (T-300) J/kgK; range +-20 %",
-    "tile_emissivity": "0.85, repo value (VehicleConfig.emissivity), assumed",
+    "tile_k": "ASSUMED, k = 0.03 + 6e-11 T^3 W/mK (0.032 at 300 K, 0.09 at 1000 K); range x0.5 to x2. "
+              "TPSX LI-900: 0.0476 +- 0.0086 through the thickness at standard conditions",
+    "tile_rho": "144 kg/m3, TPSX LI-900 (measured, uncoated); range 140 to 350 for denser tiles",
+    "tile_c": "ASSUMED 750 + 0.35 (T-300) J/kgK; range +-20 %. TPSX LI-900: 628 +- 84 at standard conditions",
+    "tile_emissivity": "0.85, repo value (VehicleConfig.emissivity), assumed; TPSX LI-900: 0.88, uncoated",
     "felt_k_rho_c": "ASSUMED k 0.10 W/mK (conduction plus gap radiation), rho 100, c 1000; k range 0.05 to 0.3",
     "steel_k": "ASSUMED, 304L k = 14.9 + 0.0126 (T-300) W/mK; handbook order, range +-10 %",
     "steel_rho": "ASSUMED 7900 kg/m3; range 7800 to 8000",
@@ -224,7 +226,7 @@ def solve_wall(
         Tk = T.copy()
         Tsk = Ts
         q_lag = qfun(tn, Ts)
-        for it in range(max_newton):
+        for it in range(max_newton):  # noqa: B007  (read after the loop, for the iteration count)
             k = kvec(Tk)
             # conductances between cell i and i+1 (W/m2K), series half-cell resistances
             g = 1.0 / (dx[:-1] / (2 * k[:-1]) + dx[1:] / (2 * k[1:]))
@@ -281,8 +283,8 @@ def solve_wall(
         Tout[s], Tsout[s], qin[s], qnet[s] = T, Ts, q_s, net
     qnet[0] = qnet[1]
     stored = float(np.sum(hvec(T) * dx - H0))
-    return WallResult(np.asarray(t_grid), Tsout, Tout, x, lay, qin, qnet, E_in, E_back, stored, iters, bad, qb_peak, layers,
-                      T_back if back == "fixed" else None)
+    return WallResult(np.asarray(t_grid), Tsout, Tout, x, lay, qin, qnet, E_in, E_back, stored, iters, bad,
+                      qb_peak, layers, T_back if back == "fixed" else None)
 
 
 # ----------------------------------------------------------------------------- heating input
@@ -330,7 +332,14 @@ def run_case(
     skin_m: float = 0.004,
     bare: bool = False,
     bare_emissivity: float = 0.5,
+    layers: list[Layer] | None = None,
+    q_scale: float = 1.0,
 ) -> tuple[WallResult, TrajectoryResult]:
+    """One wall history on one trajectory.
+
+    layers replaces the default stack (sensitivity runs). q_scale multiplies the heating at all
+    times: 1 is the fully catalytic Sutton-Graves value, below 1 a wall that recombines less.
+    """
     traj = traj or simulate(VehicleConfig(bank_deg=bank_deg), EntryConditions())
     veh = VehicleConfig(bank_deg=bank_deg)
     q_cold, state = heating_history(traj, t_total)
@@ -342,13 +351,13 @@ def run_case(
             if t > t_end:
                 return 0.0
             v, tinf = state(t)
-            return qc * hot_wall_factor(v, tinf, ts)
+            return q_scale * qc * hot_wall_factor(v, tinf, ts)
     else:
         def qfn(t):
-            return q_cold(t)
+            return q_scale * q_cold(t)
 
     grid = np.arange(0.0, t_total + dt, dt)
-    layers = default_stack(tile_m=tile_m, skin_m=skin_m)
+    layers = layers or default_stack(tile_m=tile_m, skin_m=skin_m)
     eps = veh.emissivity
     if bare:  # tile lost: steel skin exposed, ASSUMED oxidised-steel emissivity 0.5 (range 0.3 to 0.8)
         layers = [layers[-1]]
@@ -358,7 +367,9 @@ def run_case(
 
 
 # ----------------------------------------------------------------------------- metallurgy
-SENSITIZATION_RANGE_K = (425.0 + 273.15, 815.0 + 273.15)  # ASSUMED, literature-typical 425-815/850 C
+# 425-815 C is the commonly quoted range. The IMOA/Nickel Institute fabrication guide (section 3.3)
+# gives 425-900 C for carbide precipitation in 200 and 300 series steels.
+SENSITIZATION_RANGE_K = (425.0 + 273.15, 815.0 + 273.15)
 
 
 def time_in_range(t: np.ndarray, T: np.ndarray, lo: float, hi: float) -> float:
@@ -405,6 +416,9 @@ def ccurve(t_nose: float, T_nose: float, width: float, lo: float | None = None, 
 
 
 # Assumed illustrative curves (not measured). 304: nose 10 min at 900 K; 304L: 100x longer.
+# One published point: about 1 h at the fastest temperature for 304 with 0.042 % C (IMOA guide,
+# section 12.1.7). The 10 min nose is the short end, for higher carbon.
+T_NOSE_304_PUBLISHED_S = 3600.0
 CCURVE_304 = {"t_nose": 600.0, "T_nose": 900.0, "width": 110.0}
 CCURVE_304L = {"t_nose": 6.0e4, "T_nose": 900.0, "width": 110.0}
 

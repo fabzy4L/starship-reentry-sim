@@ -20,6 +20,8 @@
     "q_cyl_unswept_MW_m2": 0.2635242207428583,
     "q_swept_cyl_MW_m2": 0.2273704938100893,
     "q_cyl_at_Vn_MW_m2": 0.19617681179252627,
+    "q_cyl_at_Vn_300K_wall_TR376_MW_m2": 0.19631214778106137,
+    "q_cyl_at_Vn_1500K_wall_TR376_MW_m2": 0.18269068395402657,
     "cross2d_over_swept": 0.8628068158939854,
     "t_wall_swept_K": 1473.7569313182637,
     "standoff_billig_perfect_m": 1.7571455463597425,

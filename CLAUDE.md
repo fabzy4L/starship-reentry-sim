@@ -51,7 +51,9 @@ python scripts/make_mesh.py --section cross   # -> cfd/su2/mesh_starship_2d_cros
 python scripts/make_mesh.py --section side --alpha 65
 python scripts/check_mesh.py cfd/su2/mesh_starship_2d_cross.su2   # markers, first cell, Re_cell
 python scripts/init_shock_layer.py cfd/su2/mesh_starship_2d_cross.su2 cfd/su2/starship_2d_cross_s1.cfg --standoff 1.2 --out cfd/su2/init_cross.csv   # cross stage 1 starts from this
-python scripts/analysis_runs.py            # regenerates ANALYSIS.md numbers + docs/figures
+python scripts/analysis_runs.py            # trajectory and correlation numbers in ANALYSIS.md
+python scripts/sensitivity.py              # one-at-a-time ranges for both write-ups (about 15 s)
+python scripts/cfd_results.py coarse=DIR medium=DIR fine=DIR   # CFD table, checks and figure from SU2 output
 cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CFD starship_2d_cross_s2.cfg
 ```
 
@@ -65,8 +67,8 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   `TestCases/nonequilibrium/` examples before claiming a config works. Stage 1 was run
   under SU2 v8.6.0 (prebuilt linux64-mpi, NEMO present) on 2026-12-28 and every option
   was accepted. `CFL_ADAPT` is `NO` because adaptation diverged at iteration 1025, and
-  capping the ceiling at 5, 10 or 20 diverges too (tested 2026-12-28; `su2_case.py`
-  docstring has every residual). Keep stage 1 at CFL 0.5: from the seeded start below,
+  capping the ceiling at 5, 10 or 20 diverges too (tested 2026-12-28; `docs/su2_run_log.md`
+  has every residual). Keep stage 1 at CFL 0.5: from the seeded start below,
   CFL 2 threw 3e5 Pa spikes at the shoulder and CFL 10 diverged. Once settled, the coarse
   grid runs at CFL 20. A field interpolated onto another grid goes unphysical if started
   there; 1,000 iterations at 0.5 and 1,000 at 5 first kept medium and fine clean.
@@ -97,10 +99,14 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   cross-section grids pass at scales 2, 1 and 0.5.
 - Outputs go in `out/` (git-ignored). Never commit meshes > 20 MB or solver restarts.
 
+- Every number in `ANALYSIS.md` and `ANALYSIS_tps.md` comes from a script and a JSON file in `docs/`, and
+  `tests/test_documents.py` compares the tables with them. Rerun the script, then update the text.
+
 ## Validation targets (in order)
 1. Normal-shock and atmosphere tests (done).
 2. 2D cylinder in Mach ~10–25 nitrogen/air vs. published SU2 NEMO / LAURA cases:
-   standoff distance and stagnation-line heat flux within ~10 %.
+   standoff distance and stagnation-line heat flux within ~10 %. Set up as `reentry.heg` (HEG shock
+   tunnel, 45 mm, 5,956 m/s; `scripts/make_heg_case.py`), not run.
 3. Cross-section slice at the peak-heating point: SU2 standoff vs Billig at M sin α
    (0.88–1.23 m with real-gas thinning) and stagnation-line q_w vs the unswept cylinder at
    V sin α (0.196 MW/m²). The swept-cylinder number (0.227) needs a 3D periodic slab.
@@ -124,7 +130,9 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
       ending at 2.5 m or 5 m alike, so the band edge did not cause it.
       Stage 2 on the coarse grid: 18,000 iterations at CFL 0.5 without converging, q_w
       lopsided about stagnation. No usable number.
-      Not explained: the low standoff, and how much of the q_w gap comes from the
+      Mass and enthalpy balance on all three grids, and the standoff fits Hornung's published
+      curve for the computed density, so the 30-50 % thinning rule is in question too
+      (ANALYSIS.md, Discussion). Not explained: the low standoff, and how much of the q_w gap comes from the
       non-catalytic wall (SU2's default; Sutton–Graves assumes equilibrium air).
 - [x] `postprocess.py`: reads `Heat_Flux` off the wall in the SU2 PARAVIEW file,
       measures shock standoff on the stagnation ray and compares both against the

@@ -1,4 +1,6 @@
-"""Reproduce every number and figure in ANALYSIS.md.
+"""Reproduce the trajectory and correlation numbers in ANALYSIS.md.
+
+The CFD numbers come from cfd_results.py and the sensitivity table from sensitivity.py.
 
 Runs the baseline trajectory, a constant-bank sweep, and the tier cross-checks at
 the peak-heating point. Writes docs/figures/*.png and docs/analysis_results.json.
@@ -22,6 +24,7 @@ from reentry.correlations import (
     normal_shock,
     radiative_equilibrium_temp,
     sutton_graves,
+    sutton_graves_enthalpy,
     swept_cylinder,
     wall_cell_height,
     wall_cell_reynolds,
@@ -30,6 +33,8 @@ from reentry.field import STANDOFF_REF
 from reentry.trajectory import EntryConditions, VehicleConfig, simulate
 
 BANKS = (0.0, 30.0, 60.0)
+# Air enthalpy above 0 K from ideal-gas tables [J/kg]: 300 K, 1500 K (the CFD wall)
+H_AIR = {300: 0.300e6, 1500: 1.636e6}
 
 
 def main() -> None:
@@ -55,6 +60,10 @@ def main() -> None:
     q_cyl = cylinder_stagnation_line(q_sph)
     q_swept = swept_cylinder(q_cyl, math.radians(90 - veh0.alpha_deg))
     q_cross2d = cylinder_stagnation_line(sutton_graves(st.rho, vn, r))
+    # Same flux from the 1971 form, with Newtonian stagnation pressure, at a cold and a 1500 K wall
+    h0 = 0.5 * vn**2 + 1005.0 * st.T
+    q_wall = {tw: cylinder_stagnation_line(sutton_graves_enthalpy(st.rho * vn**2, r, h0, hw)) / 1e6
+              for tw, hw in H_AIR.items()}
     ns = normal_shock(mn)
     checks = {
         "h_km": h / 1e3, "v_m_s": v, "mach": m, "mach_crossflow": mn,
@@ -63,6 +72,8 @@ def main() -> None:
         "q_cyl_unswept_MW_m2": q_cyl / 1e6,
         "q_swept_cyl_MW_m2": q_swept / 1e6,
         "q_cyl_at_Vn_MW_m2": q_cross2d / 1e6,
+        "q_cyl_at_Vn_300K_wall_TR376_MW_m2": q_wall[300],
+        "q_cyl_at_Vn_1500K_wall_TR376_MW_m2": q_wall[1500],
         "cross2d_over_swept": q_cross2d / q_swept,
         "t_wall_swept_K": radiative_equilibrium_temp(q_swept, veh0.emissivity),
         "standoff_billig_perfect_m": billig_standoff(r, mn),
