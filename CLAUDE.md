@@ -105,8 +105,9 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
 ## Validation targets (in order)
 1. Normal-shock and atmosphere tests (done).
 2. 2D cylinder in Mach ~10–25 nitrogen/air vs. published SU2 NEMO / LAURA cases:
-   standoff distance and stagnation-line heat flux within ~10 %. Set up as `reentry.heg` (HEG shock
-   tunnel, 45 mm, 5,956 m/s; `scripts/make_heg_case.py`), not run.
+   standoff distance and stagnation-line heat flux within ~10 %. Run 2026-12-29 as `reentry.heg` (HEG
+   shock tunnel, 45 mm, 5,956 m/s), first order, two grids: standoff 9.80 mm against 10.3 measured, met;
+   heat flux 6.17 MW/m² against 7.4-7.6 measured and 7.24 from published SU2-NEMO, **not met**.
 3. Cross-section slice at the peak-heating point: SU2 standoff vs Billig at M sin α
    (0.88–1.23 m with real-gas thinning) and stagnation-line q_w vs the unswept cylinder at
    V sin α (0.196 MW/m²). The swept-cylinder number (0.227) needs a 3D periodic slab.

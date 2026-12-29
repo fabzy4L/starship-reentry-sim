@@ -4,8 +4,9 @@ Belly-first hypersonic reentry of a Starship-like lifting cylinder, from back-of
 correlations up to a thermochemical non-equilibrium CFD case. Write-ups: [ANALYSIS.md](ANALYSIS.md)
 (trajectory, correlations, CFD) and [ANALYSIS_tps.md](ANALYSIS_tps.md) (tile and stainless skin).
 
-**Status, 2026-12-29:** the correlations and trajectory reproduce from scripts. The CFD is first order, not
-grid-converged and not yet compared with an experiment, so it is work in progress, not a result to use.
+**Status, 2026-12-29:** the correlations and trajectory reproduce from scripts. The hull CFD is first order and
+not grid-converged. The same setup has been compared with one shock-tunnel experiment: standoff and pressure
+within 5 %, heat flux 17 % low. It is work in progress, not a result to use.
 
 | Tier | Module | Output |
 |---|---|---|
@@ -66,14 +67,14 @@ Assumed 120 t, L/D 0.25, α 65°, γ₀ −1.2°, no bank: peak swept-cylinder s
 gives one peak of 4.3 g with 12 % more heating. See [ANALYSIS.md](ANALYSIS.md).
 
 **Wind-tunnel check:** the same setup on a 45 mm cylinder tested in the HEG shock tunnel, where
-standoff and heat flux were measured. Conditions and sources are in `reentry.heg`. Set up on
-2026-12-29, not run yet beyond a 100-iteration start on the coarse grid.
+standoff and heat flux were measured. Conditions and sources are in `reentry.heg`; results are in
+[ANALYSIS.md](ANALYSIS.md).
 
 ```bash
 python scripts/make_heg_case.py --mesh --scale 1       # cfgs and grid in cfd/su2/heg/
 python scripts/check_mesh.py cfd/su2/heg/mesh_heg.su2 --case heg
 python scripts/init_shock_layer.py cfd/su2/heg/mesh_heg.su2 cfd/su2/heg/heg_s1.cfg --standoff 0.012 --out cfd/su2/heg/init_heg.csv
-python scripts/postprocess.py --case heg cfd/su2/heg   # after a run
+python scripts/cfd_results.py --case heg coarse=DIR medium=DIR   # after runs: table, checks, figure
 ```
 
 **Caveat:** vehicle parameters are assumptions; the surrogate field is not a flow solution; SU2

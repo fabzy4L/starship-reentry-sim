@@ -7,7 +7,8 @@ assumptions, not SpaceX data. Where the numbers come from:
 |---|---|---|
 | Trajectory, correlations | `scripts/analysis_runs.py` | [analysis_results.json](docs/analysis_results.json) |
 | Sensitivity to assumed inputs | `scripts/sensitivity.py` | [sensitivity_results.json](docs/sensitivity_results.json) |
-| CFD | `scripts/cfd_results.py`, from SU2 output | [cfd_results.json](docs/cfd_results.json) |
+| CFD, hull | `scripts/cfd_results.py`, from SU2 output | [cfd_results.json](docs/cfd_results.json) |
+| CFD, shock-tunnel cylinder | `scripts/cfd_results.py --case heg` | [heg_results.json](docs/heg_results.json) |
 
 `tests/test_documents.py` checks the tables below against those files.
 
@@ -21,8 +22,9 @@ is first order and not grid-converged. On the finest of three grids the shock st
 against a 0.88–1.23 m estimate, and the heating is 0.154 MW/m² against 0.196 from the correlation, or 0.183
 when the correlation is corrected for the 1,500 K wall. The solution conserves mass and enthalpy, and its
 standoff agrees with a published fit when given the computed density, so the standoff estimate is as much in
-question as the solution. The heating gap is not explained. The setup has not been tested against an
-experiment; a shock-tunnel case is prepared for that.
+question as the solution. The heating gap is not explained. The same setup was run on a 45 mm cylinder
+measured in the HEG shock tunnel. On the medium grid it gives a standoff of 9.8 mm against 10.3 measured, and
+6.2 MW/m² against 7.4 to 7.6, inside the 6.0 to 7.2 range of published solutions with the same kind of wall.
 
 ## Introduction
 
@@ -71,6 +73,12 @@ independent starts. Two coarse runs seeded at 0.6 m and 1.8 m both reached 0.814
 Standoff is where the temperature on the stagnation ray passes half its rise, unless stated. Mass
 conservation is checked on rays: the flow crossing a ray from the wall to a point outside the shock is
 compared with what the freestream carries below that point.
+
+Shock-tunnel check: the HEG cylinder, condition I (45 mm radius, 5,956 m/s, partly dissociated air, 300 K
+wall), with the hull's numerics and its grid recipe scaled by 1/100 (`reentry.heg`). The first cell is
+0.066 µm, for the same wall cell Reynolds number as the hull. The coarse grid was seeded with the shock at 12 mm
+and at 7 mm; the medium grid started from the coarse result. Each run went through CFL 0.5, 2 and 5 before 20.
+Second order was then tried from the settled first-order fields.
 
 Sensitivity: each assumed input is moved alone to the ends of an assumed range. This shows which input
 matters. It is not an uncertainty estimate, because the inputs are not independent.
@@ -173,6 +181,28 @@ was still near −2.5 and q_w was not symmetric about the stagnation point, so n
 run with a recombining wall was still losing 2 % of its wall heat per 1,000 iterations when it ended at 40,000,
 so it gives no number either.
 
+### CFD on the HEG shock-tunnel cylinder
+
+![Pressure on the stagnation line and wall heat flux for the HEG cylinder](docs/figures/heg_cylinder.png)
+
+| Run | Cells | Iterations, last stage | rms density residual (log10) | Wall heat, last 1,000 iterations | Standoff | Stagnation q_w | Stagnation pressure |
+|---|---|---|---|---|---|---|---|
+| HEG coarse, seeded at 12 mm | 17,739 | 7,000 | −5.53 | +0.80 % | 10.45 mm | 6.00 MW/m² | 53.4 kPa |
+| HEG coarse, seeded at 7 mm | 17,739 | 7,000 | −5.53 | +0.81 % | 10.45 mm | 6.00 MW/m² | 53.4 kPa |
+| HEG medium | 51,991 | 9,000 | −6.16 | +0.27 % | 9.80 mm | 6.17 MW/m² | 53.1 kPa |
+| HEG medium, second order | 51,991 | 1,500 | −3.44 | +0.12 % | 9.66 mm | 6.08 MW/m² | 53.0 kPa |
+| Published CFD, non-catalytic [2, 6] | | | | | 9.4 mm | 5.97–7.24 MW/m² | 49.6–52.6 kPa |
+| Measured [2, 6] | | | | | 10.3 mm | 7.4–7.6 MW/m² | 52.2 kPa |
+
+Both starts reach the same standoff and heat flux on the coarse grid. On the medium grid the standoff is 5 %
+below the measurement and 4 % above the published solution, the pressure is 2 % above the measurement, and q_w is
+17 % below it. The close agreement of the coarse standoff with the measurement does not survive refinement.
+Two grids do not show convergence, and there is no fine grid.
+
+The second-order run on the medium grid held together, which none did on the hull, and moved the standoff by
+0.14 mm and q_w by 0.10 MW/m². Its residual stalled near −3.4, so it is not converged either. On the coarse
+grid second order diverged at CFL 5.
+
 ## Discussion
 
 The trajectory and correlation numbers reproduce from the scripts, and the correlations agree with
@@ -208,8 +238,18 @@ stream's [4]. At the 1,500 K wall used here it gives 0.183, so the fine grid is 
 same code with both walls: the non-catalytic heating was 5.97 MW/m² and the fully catalytic one about 7.3,
 23 % more, against 7.4 measured [6]. In the slower case the difference was about 13 %. Other groups' results
 for non-catalytic walls reach 7.0 [6] and 7.24 (SU2-NEMO) [2], so the spread between codes is as large as the
-wall effect. The first-order scheme and the unfinished rise in wall heat remain candidates too, and nothing
-here separates the three. The targets are left as they were. The wall setting is also a materials
+wall effect. The first-order scheme and the unfinished rise in wall heat remain candidates too. The targets
+are left as they were.
+
+The HEG runs narrow this down a little. The setup gives a heat flux inside the published non-catalytic range,
+near its low end and 15 % below the published SU2-NEMO value, so it is not grossly wrong, but the difference from
+SU2-NEMO is unexplained. The correlation used for the hull gives 5.88 MW/m² for HEG, with the measured pressure
+and enthalpy. The medium grid is 5 % above that, where the hull run is 16 % below its own value. If the setup
+simply read low by a fixed fraction, both would miss the same way. They do not, so the hull's shortfall has a
+cause that acts there and not in HEG, or the correlation itself fails by different amounts in the two flows:
+HEG has a Reynolds number 36 times lower and a stream that is already partly dissociated. These runs cannot tell
+which. Going to second order changed the HEG heat flux by less than 2 %, which makes the first-order
+scheme a less likely explanation for a 16 % gap, if the hull behaves the same way. The wall setting is also a materials
 question, taken up for a lost tile in [ANALYSIS_tps.md](ANALYSIS_tps.md).
 
 The largest open number is the post-shock temperature. Perfect gas gives 18,900 K at the crossflow
@@ -221,8 +261,9 @@ density ratio that sets the real-gas standoff, replacing the 30–50 % rule of t
 
 ## Limitations
 
-- No experiment has been compared with this CFD setup. Until the HEG case is run, a disagreement with the
-  correlations could come from either side.
+- The setup has been compared with one experiment, at one condition, on two grids. It matches the standoff and
+  pressure within 5 % and is 17 % low on heat flux. That does not carry over to the hull, which is 100 times
+  larger, much closer to equilibrium and has a hotter wall.
 - The CFD results are first order, on a non-catalytic wall, and not grid-converged. Wall heat was still rising
   slowly on all three grids when the runs ended, and the finer grids started from the coarse solution.
 - Vehicle mass, drag coefficient, reference area and L/D are assumptions. The sensitivity ranges are too.
@@ -241,16 +282,16 @@ With assumed vehicle data the predicted peak stagnation-line heating is 0.227 MW
 1,474 K, and entry speed and mass move those the most. The first-order CFD of the hull cross-section gives a
 bow shock that conserves mass and enthalpy, stands closer than estimated and heats the wall less than the
 correlation. The standoff is consistent with the computed density. Neither gap is explained yet, and the CFD
-should not be used for design or to correct the correlations before it has been run second order, on
-converged grids, and against the shock-tunnel case.
+should not be used for design or to correct the correlations before it has been run second order and on
+converged grids. Against the one shock-tunnel case tried, the same setup lands within 5 % on standoff and
+pressure and 17 % low on heat flux, in line with other published solutions that use this kind of wall.
 
 ## Next steps
 
-1. Run the HEG cylinder (`reentry.heg`, set up but not run) through the same setup. Measured there:
-   10.3 mm standoff and 7.4–7.6 MW/m². Published non-catalytic runs give 6.0–7.2 MW/m², so a result well
-   below 6 would point at this setup.
-2. Get stage 2 to converge on the cross-section case, starting with the coarse grid, and settle how
-   much of the q_w gap comes from the non-catalytic wall.
+1. HEG cylinder: a fine grid, and a recombining wall, which one published pair of runs puts at 23 % more heat
+   flux. That is the cheapest place to measure the wall effect, because the answer is known.
+2. Second order on the hull, from the settled medium grid through CFL 0.5, 2 and 5, the path that held in
+   HEG. The hull attempts so far were on the coarse grid.
 3. Equilibrium air from partition functions: post-shock T, composition and density ratio at the
    peak-heating point.
 4. 3D periodic slab of the swept cylinder to close the 14 % spanwise gap.

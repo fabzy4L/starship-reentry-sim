@@ -1,0 +1,218 @@
+{
+  "case": "HEG cylinder, condition I, 300 K isothermal non-catalytic wall, SU2 v8.6.0, first order, final stage at CFL 20 (runs); see other_runs for the rest",
+  "targets": {
+    "standoff_measured_m": 0.0103,
+    "standoff_published_cfd_m": 0.0094,
+    "q_measured_MW_m2": [
+      7.4,
+      7.6
+    ],
+    "q_published_noncatalytic_MW_m2": [
+      5.97,
+      7.24
+    ],
+    "p_measured_kPa": 52.2
+  },
+  "runs": {
+    "coarse": {
+      "cells": 17739,
+      "nodes": 16920,
+      "iterations": 7000,
+      "rms_rho0": -5.533212736,
+      "wall_heat_change_last_1000_percent": 0.803987075865642,
+      "standoff_m": {
+        "half_temperature_rise": 0.010449078262980848,
+        "half_wall_pressure": 0.009988336357807917,
+        "half_density_rise": 0.009529440727203924
+      },
+      "q_stagnation_MW_m2": 5.997872829437256,
+      "p_stagnation_kPa": 53.41628125,
+      "q_wall_MW_m2": {
+        "0": 5.997872829437256,
+        "15": 5.589502798064158,
+        "30": 4.523905089475081,
+        "45": 3.097858428955078,
+        "60": 1.720575808917422,
+        "75": 0.921207573904233,
+        "90": 0.401654452085495
+      },
+      "mass_flow_ratio": {
+        "15": 1.0255423880316468,
+        "30": 1.023266303469152,
+        "45": 1.0192920700130754,
+        "60": 1.014969065605358,
+        "90": 1.012485590752669
+      },
+      "enthalpy_spread_in_layer": 9.862894070523206e-06,
+      "standoff_over_hornung": {
+        "2.14e(1+e/2)": 1.136341029002199,
+        "2.32e": 1.0919847784136218
+      },
+      "sha256": {
+        "vol_solution.vtu": "139d62ba7d6230b52b2245d45db78f137017fa17f368bf59d46e2abd5375fbb3",
+        "history.csv": "4f907272fa15c62ccf7f65266c3fa53e314f3bf577f6f9636c4834c2af34791e"
+      }
+    },
+    "medium": {
+      "cells": 51991,
+      "nodes": 50045,
+      "iterations": 9000,
+      "rms_rho0": -6.156958536,
+      "wall_heat_change_last_1000_percent": 0.271880485189957,
+      "standoff_m": {
+        "half_temperature_rise": 0.00980347019590582,
+        "half_wall_pressure": 0.009542168121148106,
+        "half_density_rise": 0.009151467280849555
+      },
+      "q_stagnation_MW_m2": 6.173229217529297,
+      "p_stagnation_kPa": 53.1101015625,
+      "q_wall_MW_m2": {
+        "0": 6.173229217529297,
+        "15": 5.751320348766604,
+        "30": 4.6620510165266955,
+        "45": 3.2313427925109863,
+        "60": 1.8818981641279677,
+        "75": 0.9244330096939702,
+        "90": 0.379925936460495
+      },
+      "mass_flow_ratio": {
+        "15": 1.012248919688563,
+        "30": 1.0115058141285278,
+        "45": 1.0095383977161212,
+        "60": 1.0073152166610038,
+        "90": 1.0063799085774159
+      },
+      "enthalpy_spread_in_layer": 4.70821043607382e-06,
+      "standoff_over_hornung": {
+        "2.14e(1+e/2)": 1.100249222380828,
+        "2.32e": 1.0569688544619333
+      },
+      "sha256": {
+        "vol_solution.vtu": "f736d5cda4427a94f6ba44a9a712f242ee1821af3de9c02203edcc10a95ca8e3",
+        "history.csv": "812156ed604c3391fc714b7e2b45434a5707ae1c4738a4c2f5550a940d361915"
+      }
+    }
+  },
+  "other_runs": {
+    "coarse, seeded at 7 mm": {
+      "cells": 17739,
+      "nodes": 16920,
+      "iterations": 7000,
+      "rms_rho0": -5.533345468,
+      "wall_heat_change_last_1000_percent": 0.8086560281426403,
+      "standoff_m": {
+        "half_temperature_rise": 0.010449170480202039,
+        "half_wall_pressure": 0.009988567018997727,
+        "half_density_rise": 0.009529529373880987
+      },
+      "q_stagnation_MW_m2": 5.996201515197754,
+      "p_stagnation_kPa": 53.41762109375,
+      "q_wall_MW_m2": {
+        "0": 5.996201515197754,
+        "15": 5.587774263369102,
+        "30": 4.522511294538648,
+        "45": 3.0971553325653076,
+        "60": 1.7204182142367652,
+        "75": 0.9212578206323746,
+        "90": 0.4017701745033264
+      },
+      "mass_flow_ratio": {
+        "15": 1.0255472266061612,
+        "30": 1.0232710115363408,
+        "45": 1.0192963140814217,
+        "60": 1.0149725419056865,
+        "90": 1.0124877328584578
+      },
+      "enthalpy_spread_in_layer": 9.741353390959322e-06,
+      "standoff_over_hornung": {
+        "2.14e(1+e/2)": 1.1363649459704432,
+        "2.32e": 1.0920072671211583
+      },
+      "sha256": {
+        "vol_solution.vtu": "be45d20c8505e12567930abf63072d15fda9feed14a5adc7ebc5533fe108a44e",
+        "history.csv": "f5790d2b2ad7d276f19f94c99ad2d7694150960419903b82f28eba68a9f96c71"
+      },
+      "note": "same grid and stages as runs/coarse, which was seeded at 12 mm"
+    },
+    "medium, second order": {
+      "cells": 51991,
+      "nodes": 50045,
+      "iterations": 1500,
+      "rms_rho0": -3.437659133,
+      "wall_heat_change_last_1000_percent": 0.11702294577287109,
+      "standoff_m": {
+        "half_temperature_rise": 0.009664359928129838,
+        "half_wall_pressure": 0.009420189459205886,
+        "half_density_rise": 0.009104532947271636
+      },
+      "q_stagnation_MW_m2": 6.077131271362305,
+      "p_stagnation_kPa": 52.98373828125,
+      "q_wall_MW_m2": {
+        "0": 6.077131271362305,
+        "15": 5.697265133275024,
+        "30": 4.610744293920934,
+        "45": 3.1936404705047607,
+        "60": 1.8916876309433097,
+        "75": 0.8837827588022866,
+        "90": 0.3150343894958496
+      },
+      "mass_flow_ratio": {
+        "15": 1.008875493896378,
+        "30": 1.0091774042000496,
+        "45": 1.010082881781638,
+        "60": 1.0094840163762049,
+        "90": 1.010297534597225
+      },
+      "enthalpy_spread_in_layer": 0.0013047876945256926,
+      "standoff_over_hornung": {
+        "2.14e(1+e/2)": 1.0975873527600781,
+        "2.32e": 1.0543020325525545
+      },
+      "sha256": {
+        "vol_solution.vtu": "0ff3efd5fcb48eb4e41942932849f93c6afa047ee9e4c8afac15498add61101c",
+        "history.csv": "fd4f3b16fbfaa0b1379fcf4c12178d7316c299d2fc303baa00db39868c5a62f9"
+      },
+      "note": "MUSCL from the settled first-order field: 500 iterations at CFL 0.5, 500 at 2, then these at 5. Residual stalled near -3.4; ended by plan"
+    },
+    "coarse, second order": {
+      "cells": 17739,
+      "nodes": 16920,
+      "iterations": 1500,
+      "rms_rho0": -3.201111439,
+      "wall_heat_change_last_1000_percent": -1.0761570159276368,
+      "standoff_m": {
+        "half_temperature_rise": 0.01040716134757255,
+        "half_wall_pressure": 0.009840106804273113,
+        "half_density_rise": 0.009469053186772054
+      },
+      "q_stagnation_MW_m2": 5.90706205368042,
+      "p_stagnation_kPa": 53.2604453125,
+      "q_wall_MW_m2": {
+        "0": 5.90706205368042,
+        "15": 5.43839453258349,
+        "30": 4.364537531537645,
+        "45": 3.0303585529327393,
+        "60": 1.7728203528898583,
+        "75": 0.8707509270854361,
+        "90": 0.33232757449150085
+      },
+      "mass_flow_ratio": {
+        "15": 1.0205105315505805,
+        "30": 1.0206457694951407,
+        "45": 1.0215817357007637,
+        "60": 1.0203690670755121,
+        "90": 1.021823426235904
+      },
+      "enthalpy_spread_in_layer": 0.0004958664134807683,
+      "standoff_over_hornung": {
+        "2.14e(1+e/2)": 1.1310081096475932,
+        "2.32e": 1.0867907837109745
+      },
+      "sha256": {
+        "vol_solution.vtu": "7566746572f1d44ad1e84d59517f420b4ec1459834c0dea849ac599cddc8f2ad",
+        "history.csv": "718426059d3fab0b6c23344ae1fe381200987659dd46694546ded22fe1a215cc"
+      },
+      "note": "1500 iterations at CFL 0.5 and these at 2; diverged at CFL 5. Residual stalled near -3.2"
+    }
+  }
+}

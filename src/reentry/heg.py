@@ -3,6 +3,7 @@
 A 45 mm radius cylinder across a 5,956 m/s stream of partly dissociated air in DLR's High
 Enthalpy Shock Tunnel (Karl et al., AIAA 2003-4252), used since as a CFD test case by five
 groups in Knight et al. (2012), Prog. Aerosp. Sci. 48-49, 8-26.
+Results are in docs/heg_results.json and ANALYSIS.md.
 It has a measured standoff, wall pressure and heat flux, and a published SU2-NEMO answer, so
 it separates a fault in this setup from a doubtful target in the hull case.
 
@@ -22,7 +23,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from .correlations import wall_cell_height
+from .correlations import cylinder_stagnation_line, sutton_graves_enthalpy, wall_cell_height
 from .geometry import Stadium
 from .su2_case import _STAGES, TEMPLATE
 
@@ -55,6 +56,8 @@ _RU = 8314.4621  # J/(kmol K)
 _MOLAR = (28.0134, 31.9988, 30.0061, 14.0067, 15.9994)
 _ROT_DOF = (2, 2, 2, 0, 0)
 
+H0 = 22.4e6  # J/kg, total enthalpy, Knight et al. Table 2
+
 SCALE = RADIUS / Stadium().radius  # 1/100
 # Billig's shape at M 8.8 with the measured standoff is 56 mm off the wall at 90 deg.
 SHOCK_REACH = 0.060  # m
@@ -73,6 +76,15 @@ def freestream() -> dict[str, float]:
     gamma = 1 + r / cv
     a = math.sqrt(gamma * r * T_INF)
     return {"p": RHO_INF * r * T_INF, "gamma": gamma, "a": a, "mach": V_INF / a}
+
+
+def correlation_qw() -> float:
+    """Stagnation heating [W/m^2] the hull case's correlation gives here: Sutton-Graves over sqrt(2).
+
+    Uses the measured stagnation pressure and enthalpy, so the partly dissociated stream is in it.
+    Air at the 300 K wall is taken as 0.3 MJ/kg.
+    """
+    return cylinder_stagnation_line(sutton_graves_enthalpy(MEASURED_P0, RADIUS, H0, 0.300e6))
 
 
 def mesh_args(scale: float = 1.0) -> dict:

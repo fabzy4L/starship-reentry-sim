@@ -19,6 +19,11 @@ def test_freestream_matches_published_conditions():
     assert 1.4 < fs["gamma"] < 5 / 3  # diatomic air with some monatomic oxygen
 
 
+def test_correlation_for_the_tunnel_case():
+    # Hand: 0.1113 * sqrt(52200 / 101325 / 0.045) * 22.1e6 / sqrt(2) = 5.885e6 W/m^2
+    assert heg.correlation_qw() == pytest.approx(5.885e6, rel=1e-3)
+
+
 def test_mass_fractions_sum_to_one_as_written(tmp_path):
     # SU2 v8.6.0 stopped on a written sum of 0.999999993.
     text = heg.write_case(tmp_path)[0].read_text()

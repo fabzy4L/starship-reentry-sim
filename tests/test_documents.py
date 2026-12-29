@@ -61,6 +61,21 @@ def test_cfd_tables(grid):
     assert row(ANALYSIS, f"{grid.capitalize()} q_w") == pytest.approx(list(r["q_wall_MW_m2"].values()), abs=5.1e-5)
 
 
+@pytest.mark.parametrize("label, group, run", [
+    ("HEG coarse, seeded at 12 mm", "runs", "coarse"),
+    ("HEG coarse, seeded at 7 mm", "other_runs", "coarse, seeded at 7 mm"),
+    ("HEG medium |", "runs", "medium"),
+    ("HEG medium, second order", "other_runs", "medium, second order"),
+])
+def test_heg_table(label, group, run):
+    r = load("heg_results.json")[group][run]
+    want = [r["cells"], r["iterations"], r["rms_rho0"], r["wall_heat_change_last_1000_percent"],
+            1e3 * r["standoff_m"]["half_temperature_rise"], r["q_stagnation_MW_m2"], r["p_stagnation_kPa"]]
+    tolerance = (0, 0, 5.1e-3, 5.1e-3, 5.1e-3, 5.1e-3, 0.051)
+    for got, exact, tol in zip(row(ANALYSIS, label), want, tolerance):
+        assert abs(got - exact) <= tol, (label, got, exact)
+
+
 def test_cfd_checks_table():
     runs = load("cfd_results.json")["runs"].values()
     for label, get in (
