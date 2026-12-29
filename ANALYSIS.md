@@ -84,20 +84,26 @@ about 1,650 K, the silica-tile reuse limit this repo uses (`/trajectory` command
 | Grid | Cells | Iterations at CFL 20 | Standoff | Stagnation q_w | State |
 |---|---|---|---|---|---|
 | Coarse | 15,762 | 30,000 | 0.814 m | 0.1555 MW/m² | wall heat still rising 1.1 % per 5,000 iterations |
-| Medium | 43,141 | 13,384 | 0.758 m | 0.1568 MW/m² | still running, rising 1.1 % per 3,000 |
-| Fine | 134,506 | 2,502 | 0.716 m | 0.1498 MW/m² | still running, not settled |
+| Medium | 43,141 | 20,000 | 0.758 m | 0.1580 MW/m² | wall heat still rising 1.0 % per 5,000 iterations |
+| Fine | 134,506 | 10,000 | 0.715 m | 0.1540 MW/m² | stopped here, wall heat rising 0.35 % per 1,000 iterations |
 | Target | | | 0.88–1.23 m | 0.196 MW/m² | |
 
 The grids have not converged. Standoff falls with each refinement, away from the Billig band: 7.5 %,
 14 % and 19 % below its lower end. Part of that is how far the shock is smeared. Measured at half the
 wall pressure instead of half the temperature rise, the standoff is 0.743, 0.716 and 0.698 m, so the two
-measures are 0.071 m apart on the coarse grid and 0.018 m on the fine one. The coarse 0.814 m should not
-be quoted on its own. Stagnation q_w is 20–24 % below the correlation on all three grids, and the fine
-value was still changing.
+measures are 0.071 m apart on the coarse grid and 0.017 m on the fine one. The coarse 0.814 m should not
+be quoted on its own. More iterations did not move the standoff: the medium grid gave 0.758 m at 13,384 and
+at 20,000 iterations, the fine grid 0.716 m at 2,502 and 0.715 m at 10,000. The change from one grid to the
+next shrinks only from 0.056 to 0.043 m, too slowly to extrapolate to a grid-independent value.
+
+Stagnation q_w is 19–21 % below the correlation on all three grids and moves by 2.6 % between them, with no
+steady trend. The wall heat was still rising when each run ended, so these values are probably a little low.
 
 | Angle from stagnation | 0° | 15° | 30° | 45° | 60° | 75° | 90° |
 |---|---|---|---|---|---|---|---|
 | Coarse q_w (MW/m²) | 0.1555 | 0.1437 | 0.1109 | 0.0712 | 0.0377 | 0.0190 | 0.0090 |
+| Medium q_w (MW/m²) | 0.1580 | 0.1450 | 0.1119 | 0.0717 | 0.0384 | 0.0188 | 0.0085 |
+| Fine q_w (MW/m²) | 0.1540 | 0.1401 | 0.1066 | 0.0694 | 0.0372 | 0.0183 | 0.0075 |
 
 Earlier output showed a second heating peak near 75–78°, up to 0.14 MW/m² and higher than the
 stagnation value. It was left over from start-up. Two coarse runs from the same starting field, one with
@@ -152,8 +158,8 @@ looked like physics.
 
 The CFD standoff and q_w both come in low, and the cause is not established. For q_w the wall setting
 is one candidate: SU2's default wall is non-catalytic, while Sutton–Graves assumes equilibrium air. A run
-with a recombining wall is meant to test this but has not settled. The first-order scheme and the
-unfinished grid study are the others. For the standoff no cause has been tested.
+with a recombining wall was meant to test this, but its wall heat was still falling 2 % per 1,000 iterations
+when it ended at 40,000, so it gives no number. The first-order scheme is another. For the standoff no cause has been tested.
 
 The largest open number is the post-shock temperature. Perfect gas gives 18,900 K at the crossflow
 Mach number; the surrogate uses 6,700 K, set by hand as an equilibrium-air estimate. The difference
@@ -169,13 +175,13 @@ density ratio that sets the real-gas standoff, replacing the 30–50 % rule of t
 - Stagnation-line heating only, laminar, cold-wall correlation, no catalytic-wall or radiative
   heating terms. Radiative-equilibrium wall temperature ignores conduction into the TPS.
 - The surrogate field is a picture built from correlations, not a flow solution.
-- The CFD results are first order, on a non-catalytic wall, and not grid-converged. The medium and fine
-  runs were unfinished when measured, and wall heat was still rising slowly on all three grids.
+- The CFD results are first order, on a non-catalytic wall, and not grid-converged. Wall
+  heat was still rising slowly on all three grids when the runs ended.
 - 2D only. No flaps, no nose ogive, no 3D crossflow.
 
 ## Next steps
 
-1. Finish the medium and fine grids of the cross-section case, get stage 2 to converge, and settle how
+1. Get stage 2 to converge on the cross-section case, starting with the coarse grid, and settle how
    much of the q_w gap comes from the non-catalytic wall.
 2. Equilibrium air from partition functions: post-shock T, composition and density ratio at the
    peak-heating point.
