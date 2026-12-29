@@ -39,7 +39,11 @@ H_FORM = np.array([0.0, 0.0, 3.0036e6, 3.3747e7, 1.5433e7])
 ROT_DOF = np.array([2.0, 2.0, 2.0, 0.0, 0.0])
 THETA_V = np.array([3395.0, 2239.0, 2817.0, 0.0, 0.0])
 FREE = np.array([0.77, 0.23, 0.0, 0.0, 0.0])
-LAYER = np.array([0.77, 0.0, 0.0, 0.0, 0.23])
+
+
+def dissociate_o2(Y):
+    """The same air with all its O2 split into O, the composition of the guessed layer."""
+    return np.array([Y[0], 0.0, Y[2], Y[3], Y[4] + Y[1]])
 
 
 def conservative(Y, p, T, u, v):
@@ -54,16 +58,17 @@ def conservative(Y, p, T, u, v):
     return np.column_stack([rs, rho * u, rho * v, e, ev])
 
 
-def shock_layer_state(pts, V, p_inf, T_inf, T_wall, standoff, radius=4.5, T_layer=7000.0):
+def shock_layer_state(pts, V, p_inf, T_inf, T_wall, standoff, radius=4.5, T_layer=7000.0,
+                      free=FREE):
     x, y = pts[:, 0], pts[:, 1]
     r = np.hypot(x, y)
     d = np.maximum(r - radius, 0.0)
     c, s = -x / r, y / r  # cos, sin of the angle from the stagnation ray
-    rho_inf = p_inf / ((FREE * RU / MOLAR).sum() * T_inf)
+    rho_inf = p_inf / ((free * RU / MOLAR).sum() * T_inf)
     # a shell that thickens away from the stagnation ray, like the real shock, all the way round
     ang = np.arccos(np.clip(c, -1, 1))
     shell = d < standoff * (1 + 0.8 * np.minimum(ang, 0.6 * np.pi) ** 2)
-    f = 1 - np.exp(-d / 0.03)  # wall blend, a few cm
+    f = 1 - np.exp(-d / (0.03 * radius / 4.5))  # wall blend, a few cm on the hull
     aft = np.maximum(ang - np.pi / 2, 0.0)
     p_layer = p_inf + rho_inf * V**2 * np.maximum(
         np.where(c > 0, c**2, 0.0), 0.06 * np.exp(-2.0 * aft))
@@ -73,11 +78,19 @@ def shock_layer_state(pts, V, p_inf, T_inf, T_wall, standoff, radius=4.5, T_laye
     T = np.where(shell, T_wall + (T_gas - T_wall) * f, T_inf)
     u = np.where(shell, ut * s, V)
     v = np.where(shell, ut * c, 0.0)
-    Y = np.where(shell[:, None], LAYER, FREE)
-    wall = d < 1e-7
+    Y = np.where(shell[:, None], dissociate_o2(free), free)
+    wall = d < wall_tolerance(radius)
     u[wall] = v[wall] = 0.0
     T[wall] = T_wall
     return conservative(Y, p, T, u, v)
+
+
+def wall_tolerance(radius):
+    """Distance [m] under which a node counts as on the wall: 1e-7 on the hull, scaled with radius.
+
+    The HEG case needs it: its first cell is 6.6e-8 m, so a fixed 1e-7 would swallow it.
+    """
+    return 1e-7 * radius / 4.5
 
 
 def interpolate(old_pts, old_q, pts, radius=4.5, d_ref=3e-6):
@@ -90,7 +103,7 @@ def interpolate(old_pts, old_q, pts, radius=4.5, d_ref=3e-6):
     def coords(xy):
         r = np.hypot(xy[:, 0], xy[:, 1])
         d = np.maximum(r - radius, 0.0)
-        d[d < 1e-7] = 0.0
+        d[d < wall_tolerance(radius)] = 0.0
         return np.column_stack([np.arctan2(xy[:, 1], -xy[:, 0]), 0.2 * np.log1p(d / d_ref)])
 
     a = coords(old_pts)
@@ -120,8 +133,15 @@ def main() -> None:
 
     p, T, mach = opt("FREESTREAM_PRESSURE"), opt("FREESTREAM_TEMPERATURE"), opt("MACH_NUMBER")
     t_wall = float(re.search(r"^MARKER_ISOTHERMAL=.*,\s*([\d.]+)", cfg, re.MULTILINE).group(1))
-    V = mach * math.sqrt(1.4 * (FREE * RU / MOLAR).sum() * T)
-    pts, _ = read_su2(a.mesh)
+    free = np.array([float(v) for v in re.search(
+        r"^GAS_COMPOSITION=\s*\((.*)\)", cfg, re.MULTILINE).group(1).split(",")])
+    Rs = RU / MOLAR
+    # frozen gamma, as SU2 NEMO uses to turn MACH_NUMBER into a velocity (1.4 for cold air)
+    gamma = 1 + (free * Rs).sum() / (free * (1.5 + ROT_DOF / 2) * Rs).sum()
+    V = mach * math.sqrt(gamma * (free * Rs).sum() * T)
+    pts, markers = read_su2(a.mesh)
+    wall = np.unique(markers["wall"])
+    radius = float(np.hypot(*pts[wall].T).mean())
     names = [f"Density_{k}" for k in range(5)] + ["Momentum_x", "Momentum_y", "Energy", "Energy_ve"]
     if a.source:
         # coordinates from the .su2 file: the .vtu stores them in single precision
@@ -129,10 +149,11 @@ def main() -> None:
         f = read_vtu(a.source[1]).point_data
         cols = [f[k] for k in names[:5]] + [f["Momentum"][:, 0], f["Momentum"][:, 1],
                                             f["Energy"], f["Energy_ve"]]
-        q = interpolate(old_pts, np.column_stack(cols).astype(float), pts)
+        q = interpolate(old_pts, np.column_stack(cols).astype(float), pts, radius=radius,
+                        d_ref=3e-6 * radius / 4.5)
         what = f"interpolated from {a.source[1]}"
     else:
-        q = shock_layer_state(pts, V, p, T, t_wall, a.standoff)
+        q = shock_layer_state(pts, V, p, T, t_wall, a.standoff, radius=radius, free=free)
         what = f"V = {V:.1f} m/s, initial standoff {a.standoff} m"
     with open(a.out, "w", newline="\n") as f:
         f.write(",".join(f'"{k}"' for k in ["PointID", "x", "y", *names]) + "\n")

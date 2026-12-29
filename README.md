@@ -58,6 +58,17 @@ Assumed 120 t, L/D 0.25, α 65°, γ₀ −1.2°, no bank: peak swept-cylinder s
 (2.4 g, then 3.0 g) because constant L/D with no bank gives a phugoid; `--bank 60` removes it and
 gives one peak of 4.3 g with 12 % more heating. See [ANALYSIS.md](ANALYSIS.md).
 
+**Wind-tunnel check:** the same setup on a 45 mm cylinder tested in the HEG shock tunnel, where
+standoff and heat flux were measured. Conditions and sources are in `reentry.heg`. Set up on
+2026-12-29, not run yet beyond a 100-iteration start on the coarse grid.
+
+```bash
+python scripts/make_heg_case.py --mesh --scale 1       # cfgs and grid in cfd/su2/heg/
+python scripts/check_mesh.py cfd/su2/heg/mesh_heg.su2 --case heg
+python scripts/init_shock_layer.py cfd/su2/heg/mesh_heg.su2 cfd/su2/heg/heg_s1.cfg --standoff 0.012 --out cfd/su2/heg/init_heg.csv
+python scripts/postprocess.py --case heg cfd/su2/heg   # after a run
+```
+
 **Caveat:** vehicle parameters are assumptions; the surrogate field is not a flow solution; SU2
 stage 1 has been run on the cross-section only (v8.6.0), its results are not grid-converged, and
 stage 2 has not yet given a usable solution. The side view has not been run.

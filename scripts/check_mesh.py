@@ -23,6 +23,7 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 
+from reentry import heg
 from reentry.atmosphere import atmosphere
 from reentry.correlations import billig_shock_shape, wall_cell_reynolds
 
@@ -125,7 +126,14 @@ def main() -> None:
     ap.add_argument("--standoff", type=float, default=1.23,
                     help="thickest stagnation standoff expected [m]; sets Billig's shock distance "
                          "on the rays at 30, 60 and 90 deg")
+    ap.add_argument("--case", choices=("hull", "heg"), default="hull",
+                    help="heg: the shock-tunnel cylinder; replaces every condition above")
     a = ap.parse_args()
+    v_n = a.v * math.sin(math.radians(a.alpha))
+    rho, mach = atmosphere(a.h).rho, v_n / atmosphere(a.h).a
+    if a.case == "heg":
+        rho, v_n, mach, a.t_wall = heg.RHO_INF, heg.V_INF, heg.freestream()["mach"], heg.T_WALL
+        a.standoff, a.reach = heg.MEASURED_STANDOFF, 2 * heg.MEASURED_STANDOFF
 
     pts, markers = read_su2(a.mesh)
     print("markers:", ", ".join(f"{k} ({len(v)} edges)" for k, v in markers.items()))
@@ -134,8 +142,8 @@ def main() -> None:
     edges = [np.linalg.norm(pts[i] - pts[j]) for i, j in wall]
     d = first_cell_heights(pts, wall_nodes)
     dy = float(d.max())
-    re = wall_cell_reynolds(atmosphere(a.h).rho, a.v * math.sin(math.radians(a.alpha)), a.t_wall, dy)
-    print(f"wall edge length: {min(edges):.4f} to {max(edges):.4f} m")
+    re = wall_cell_reynolds(rho, v_n, a.t_wall, dy)
+    print(f"wall edge length: {min(edges):.4g} to {max(edges):.4g} m")
     print(f"first-cell height: {d.min():.3e} to {dy:.3e} m -> worst Re_cell ~ {re:.2f} (gate: <~ 1)")
 
     r = np.hypot(*pts[wall_nodes].T)
@@ -146,15 +154,14 @@ def main() -> None:
     at_stag = np.abs(pts[wall_nodes] - [x_wall, 0.0]).max(axis=1).min() < 1e-9
     print(f"wall node at the stagnation point: {'yes' if at_stag else 'no'}")
     elems = read_elements(a.mesh)
-    mach = a.v * math.sin(math.radians(a.alpha)) / atmosphere(a.h).a
     ok = True
     for theta in RAYS_DEG:
         reach = max(a.reach, billig_shock_shape(-x_wall, mach, theta, a.standoff))
         g = shock_layer_gate(ray_cell_sizes_at(pts, elems, theta, x_wall), reach,
                              max_size=a.reach / 30)
         ok &= g["ok"]
-        print(f"shock layer at {theta:2d} deg to {reach:.2f} m: {g['cells']} cells, largest "
-              f"{g['max_size']:.3f} m (gate: <= {a.reach / 30:.3f}), growth up to "
+        print(f"shock layer at {theta:2d} deg to {reach:.3g} m: {g['cells']} cells, largest "
+              f"{g['max_size']:.3g} m (gate: <= {a.reach / 30:.3g}), growth up to "
               f"{g['max_growth']:.3f} (gate: <= 1.2) -> {'PASS' if g['ok'] else 'FAIL'}")
     print(f"shock-layer gate: {'PASS' if ok else 'FAIL'}")
 

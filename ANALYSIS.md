@@ -205,11 +205,13 @@ density ratio that sets the real-gas standoff, replacing the 30–50 % rule of t
 
 ## Next steps
 
-1. Get stage 2 to converge on the cross-section case, starting with the coarse grid, and settle how
+1. Run the HEG cylinder (`reentry.heg`, set up but not run) through the same setup. Measured there:
+   10.3 mm standoff and 7.4–7.6 MW/m². It shows whether the low q_w comes from this setup.
+2. Get stage 2 to converge on the cross-section case, starting with the coarse grid, and settle how
    much of the q_w gap comes from the non-catalytic wall.
-2. Equilibrium air from partition functions: post-shock T, composition and density ratio at the
+3. Equilibrium air from partition functions: post-shock T, composition and density ratio at the
    peak-heating point.
-3. 3D periodic slab of the swept cylinder to close the 14 % spanwise gap.
+4. 3D periodic slab of the swept cylinder to close the 14 % spanwise gap.
 
 ## Declarations
 

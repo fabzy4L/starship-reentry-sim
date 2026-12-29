@@ -84,6 +84,29 @@ DEFAULT_RADIUS_M = 4.5
 DEFAULT_CENTER_M = (0.0, 0.0)
 TARGET_STANDOFF_BAND_M = (0.88, 1.23)  # m, Billig with 30-50 % real-gas thinning
 TARGET_QW_W_M2 = 0.196e6  # W/m^2 (0.196 MW/m^2), unswept cylinder at V sin(65 deg)
+HULL_NOTES = (
+    "Validation targets (CLAUDE.md target 3, 2D cross-section at peak heating):",
+    "  Shock standoff : 0.88-1.23 m (Billig cylinder with 30-50 % real-gas thinning)",
+    "  Stagnation q_w : 0.196 MW/m^2 (unswept cylinder at crossflow V sin 65 deg)",
+    "  Vehicle parameters behind these targets are assumptions, not SpaceX data.",
+)
+
+
+def heg_targets() -> dict:
+    """Radius, reference values and header for the HEG cylinder (validation target 2)."""
+    from reentry import heg  # noqa: PLC0415  (only this case needs the package)
+
+    lo, hi = heg.PUBLISHED_CFD_STANDOFF, heg.MEASURED_STANDOFF
+    return {
+        "radius": heg.RADIUS, "standoff_band_m": (lo, hi), "target_qw_w_m2": heg.MEASURED_QW[1],
+        "notes": (
+            "HEG cylinder, condition I (CLAUDE.md target 2, sources in reentry.heg):",
+            f"  Shock standoff : {hi * 1e3:.1f} mm measured, {lo * 1e3:.1f} mm in published CFD",
+            f"  Stagnation q_w : {heg.MEASURED_QW[0] / 1e6:.2f}-{heg.MEASURED_QW[1] / 1e6:.2f} MW/m^2 "
+            f"measured, {heg.PUBLISHED_SU2_QW / 1e6:.2f} from SU2-NEMO (non-catalytic)",
+            f"  Stagnation p   : {heg.MEASURED_P0 / 1e3:.1f} kPa measured",
+        ),
+    }
 
 _VTK_DTYPES: dict[str, str] = {
     "Int8": "i1",
@@ -833,11 +856,13 @@ def format_comparison_table(
     *,
     standoff_band_m: tuple[float, float] = TARGET_STANDOFF_BAND_M,
     target_qw_w_m2: float = TARGET_QW_W_M2,
+    notes: tuple[str, ...] = HULL_NOTES,
 ) -> str:
-    """Format a plain-text comparison table against CLAUDE.md validation target 3."""
+    """Format a plain-text comparison table against the reference values (hull: target 3)."""
     lo_m, hi_m = standoff_band_m
     target_qw_mw = target_qw_w_m2 / 1e6
     show_notes = any(r.error for r in results)
+    dec = 3 if lo_m >= 0.1 else 5  # a 10 mm standoff needs more than millimetres
 
     headers = [
         "Run",
@@ -845,7 +870,7 @@ def format_comparison_table(
         "Iter",
         "rms[Rho_0]",
         "Standoff [m]",
-        f"vs {lo_m:.2f} / {hi_m:.2f} m",
+        f"vs {lo_m:.{dec - 1}f} / {hi_m:.{dec - 1}f} m",
         "q_w [MW/m^2]",
         f"vs {target_qw_mw:.3f}",
         "peak q_w @ angle",
@@ -861,7 +886,7 @@ def format_comparison_table(
         rms_s = f"{r.rms_rho0:.2f}" if r.rms_rho0 is not None else "-"
         if r.shock is not None:
             s_m = r.shock.standoff_m
-            standoff_s = f"{s_m:.3f}"
+            standoff_s = f"{s_m:.{dec}f}"
             standoff_pct_s = f"{pct_diff(s_m, lo_m):+6.1f}% / {pct_diff(s_m, hi_m):+6.1f}%"
         else:
             standoff_s = "-"
@@ -897,10 +922,7 @@ def format_comparison_table(
         return "  ".join(parts).rstrip()
 
     lines = [
-        "Validation targets (CLAUDE.md target 3, 2D cross-section at peak heating):",
-        f"  Shock standoff : {lo_m:.2f}-{hi_m:.2f} m (Billig cylinder with 30-50 % real-gas thinning)",
-        f"  Stagnation q_w : {target_qw_mw:.3f} MW/m^2 (unswept cylinder at crossflow V sin 65 deg)",
-        "  Vehicle parameters behind these targets are assumptions, not SpaceX data.",
+        *notes,
         "",
         _fmt_row(headers),
         _fmt_row(["-" * w for w in widths]),
@@ -955,13 +977,13 @@ def plot_runs(
         standoff_band_m[0],
         standoff_band_m[1],
         color="0.88",
-        label=f"Billig real-gas band ({standoff_band_m[0]:.2f}-{standoff_band_m[1]:.2f} m)",
+        label=f"Reference standoff ({standoff_band_m[0]:.3g}-{standoff_band_m[1]:.3g} m)",
     )
     ax_s.set(
         xlabel="Distance upstream of wall, x_wall - x [m]",
         ylabel=f"{shock_field}",
         title="Stagnation line (y = 0)",
-        xlim=(0.0, 3.0),
+        xlim=(0.0, radius / 1.5),
     )
     ax_s.grid(alpha=0.3)
     ax_s.legend(fontsize=8)
@@ -971,7 +993,7 @@ def plot_runs(
         color="k",
         ls="--",
         lw=1.0,
-        label=f"Unswept cylinder target ({target_qw_w_m2 / 1e6:.3f} MW/m^2)",
+        label=f"Reference q_w ({target_qw_w_m2 / 1e6:.3f} MW/m^2)",
     )
     ax_q.set(
         xlabel="Angle from stagnation point [deg]",
@@ -1002,6 +1024,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--radius", type=float, default=DEFAULT_RADIUS_M, help="cylinder radius [m]")
     ap.add_argument(
+        "--case", choices=("hull", "heg"), default="hull",
+        help="reference values; heg is the shock-tunnel cylinder and sets --radius itself",
+    )
+    ap.add_argument(
         "--shock-field",
         default="Temperature_tr",
         help="point field used to locate the bow shock (default: Temperature_tr; also Density)",
@@ -1017,6 +1043,11 @@ def main(argv: list[str] | None = None) -> int:
         help="optional output image path for stagnation-line and windward wall q_w plots",
     )
     args = ap.parse_args(argv)
+    ref: dict = {}
+    notes = HULL_NOTES
+    if args.case == "heg":
+        ref = heg_targets()
+        args.radius, notes = ref.pop("radius"), ref.pop("notes")
 
     items = [
         analyze_run(
@@ -1028,10 +1059,10 @@ def main(argv: list[str] | None = None) -> int:
         for run in args.runs
     ]
     results = [res for res, _ in items]
-    print(format_comparison_table(results))
+    print(format_comparison_table(results, notes=notes, **ref))
 
     if args.plot:
-        out = plot_runs(items, args.plot, radius=args.radius, shock_field=args.shock_field)
+        out = plot_runs(items, args.plot, radius=args.radius, shock_field=args.shock_field, **ref)
         print(f"\nwrote {out}")
     return 0
 
