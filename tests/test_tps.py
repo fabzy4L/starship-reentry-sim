@@ -121,3 +121,19 @@ def test_integer_initial_temperature_is_not_truncated():
     w = tps.solve_wall(tps.default_stack(), np.array([0.0, 1.0]), lambda tt: 0.0,
                        back="fixed", T_init=250, T_back=90.5)
     assert w.T[0, -1] == 90.5
+
+
+def test_emissivity_function_matches_a_constant_and_keeps_the_oxide():
+    def heat(s):
+        return 2e5 if s < 200 else 0.0
+
+    t = np.arange(0.0, 400.0, 1.0)
+    skin = [tps.default_stack()[-1]]
+    a = tps.solve_wall(skin, t, heat, emissivity=0.5)
+    b = tps.solve_wall(skin, t, heat, emissivity=lambda T: 0.5)
+    assert np.array_equal(a.T_surf, b.T_surf)
+    # emissivity steps up at 900 K and stays up on cooling: from the same temperature the oxidized
+    # skin then cools faster than one that went back to the lower value would
+    seen = []
+    tps.solve_wall(skin, t, heat, emissivity=lambda T: seen.append(T) or (0.3 if T < 900 else 0.8))
+    assert max(seen) > 900 and seen == sorted(seen)

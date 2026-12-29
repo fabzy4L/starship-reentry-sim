@@ -13,7 +13,10 @@ import math
 import warnings
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
+
+import numpy as np
 
 from reentry import tps
 from reentry.correlations import radiative_equilibrium_temp
@@ -75,6 +78,21 @@ TILED = {
 }
 
 
+# Total hemispherical emissivity of 316L while it oxidizes in low-pressure air, against temperature [K].
+# L. Barka, doctoral thesis, Perpignan 2018 (HAL tel-02052241), Table 5.15, samples 3G, 6G and 10G.
+# Read from extracted text and not yet checked against the PDF. There is no 304L value in that work.
+EMISSIVITY_316L = {
+    "3G, 300 Pa": ((1163, 1279, 1367, 1468), (0.38, 0.63, 0.70, 0.82)),
+    "6G, 2000 Pa": ((1208, 1294, 1327, 1389, 1456), (0.50, 0.67, 0.75, 0.80, 0.85)),
+    "10G, 300 Pa": ((1220, 1251, 1409, 1507), (0.36, 0.46, 0.63, 0.72)),
+}
+
+
+def oxidizing(sample: str, T_hot: float) -> float:
+    """Emissivity at the hottest temperature reached so far; held at the end values outside the data."""
+    return float(np.interp(T_hot, *EMISSIVITY_316L[sample]))
+
+
 def steel_only(**kw) -> list[tps.Layer]:
     return [stack(**kw)[-1]]
 
@@ -86,6 +104,8 @@ BARE = {
     "heating x0.82": {"q_scale": 0.82},
     "emissivity 0.3": {"bare_emissivity": 0.3},
     "emissivity 0.8": {"bare_emissivity": 0.8},
+    "emissivity 0.9, already oxidized": {"bare_emissivity": 0.9},
+    **{f"316L oxidizing, {s}": {"bare_emissivity": partial(oxidizing, s)} for s in EMISSIVITY_316L},
     "skin 3 mm": {"layers": steel_only(skin_m=0.003)},
     "skin 5 mm": {"layers": steel_only(skin_m=0.005)},
     "steel c -10 %": {"layers": steel_only(steel=scaled(tps.STEEL_304L, c=0.9))},

@@ -157,7 +157,7 @@ def solve_wall(
     layers: list[Layer],
     t_grid: np.ndarray,
     q_in_fn: Callable[[float, float], float] | Callable[[float], float],
-    emissivity: float = 0.85,
+    emissivity: float | Callable[[float], float] = 0.85,
     back: str = "adiabatic",
     T_back: float = 100.0,
     T_init: float = 250.0,
@@ -175,7 +175,11 @@ def solve_wall(
     has kinks that made Newton cycle when it was solved implicitly, and its sensitivity is about
     1e-4 per K at peak heating, so the lag costs less than 1 K at 1 s steps.
     back: 'adiabatic' or 'fixed' (Dirichlet T_back at the back face of the last cell).
+    emissivity: a number, or a function of the hottest surface temperature reached so far [K], for
+    a metal whose emissivity rises as it oxidizes and does not fall again on cooling. Like the
+    hot-wall factor it is taken from the previous step.
     """
+    eps_fn = emissivity if callable(emissivity) else None
     mats, dx, lay = [], [], []
     for li, L in enumerate(layers):
         mats += [L.mat] * L.n
@@ -219,6 +223,7 @@ def solve_wall(
         return q_in_fn(t, ts) if hot_wall else q_in_fn(t)
 
     qin[0] = qfun(t_grid[0], Ts)
+    T_hot = Ts
     for s in range(1, nt):
         dt = t_grid[s] - t_grid[s - 1]
         tn = t_grid[s]
@@ -226,6 +231,9 @@ def solve_wall(
         Tk = T.copy()
         Tsk = Ts
         q_lag = qfun(tn, Ts)
+        T_hot = max(T_hot, Ts)
+        if eps_fn is not None:
+            emissivity = eps_fn(T_hot)
         for it in range(max_newton):  # noqa: B007  (read after the loop, for the iteration count)
             k = kvec(Tk)
             # conductances between cell i and i+1 (W/m2K), series half-cell resistances
@@ -331,7 +339,7 @@ def run_case(
     T_back: float = 100.0,
     skin_m: float = 0.004,
     bare: bool = False,
-    bare_emissivity: float = 0.5,
+    bare_emissivity: float | Callable[[float], float] = 0.5,
     layers: list[Layer] | None = None,
     q_scale: float = 1.0,
 ) -> tuple[WallResult, TrajectoryResult]:

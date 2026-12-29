@@ -5,8 +5,8 @@
 
 Each RUN_DIR holds vol_solution.vtu and history.csv. Writes docs/cfd_results.json and
 docs/figures/cfd_cross_section.png, or docs/heg_results.json and docs/figures/heg_cylinder.png for
-the shock-tunnel cylinder (reentry.heg, compared with its measurements). The solutions themselves are 2-18 MB each and are not in the
-repo, so the JSON records a SHA-256 of every file it read.
+the shock-tunnel cylinder (reentry.heg, compared with its measurements). The solutions themselves
+are 2-18 MB each and are not in the repo, so the JSON records a SHA-256 of every file it read.
 
 Besides standoff and q_w it checks the solution against things that do not depend on the targets:
   * mass: what crosses a ray from the wall to a point outside the shock must equal what the
@@ -199,8 +199,8 @@ def main() -> None:
         left.plot(c["d"] * mm, c["p"], color=color, lw=2, label=name)
         right.plot(c["theta"], c["q"], color=color, lw=2, label=name)
     left.axvspan(*(mm * b for b in band), color="0.92", zorder=0, label=names[0])
-    left.set(xlim=(0, 1.15 * mm * band[1]), xlabel=f"distance from the wall [{unit}]", ylabel="pressure / wall pressure",
-             title="Stagnation line")
+    left.set(xlim=(0, 1.15 * mm * band[1]), xlabel=f"distance from the wall [{unit}]",
+             ylabel="pressure / wall pressure", title="Stagnation line")
     right.plot(0, target, "D", ms=8, color=INK, mec="white", clip_on=False, zorder=5,
                label=names[1])
     right.set(xlim=(0, 180), xlabel="angle from the stagnation point [deg]", ylabel="q_w [MW/m²]",

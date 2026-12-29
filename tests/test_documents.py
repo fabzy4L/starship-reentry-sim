@@ -78,11 +78,15 @@ def test_cfd_checks_table():
     ("Base", ["base"]), ("Heating × 0.82", ["heating x0.82"]),
     ("Emissivity 0.3 / 0.8", ["emissivity 0.3", "emissivity 0.8"]),
     ("Skin 3 mm / 5 mm", ["skin 3 mm", "skin 5 mm"]),
+    ("Emissivity 0.9, already", ["emissivity 0.9, already oxidized"]),
+    ("316L oxidizing, 3G", ["316L oxidizing, 3G, 300 Pa"]),
+    ("316L oxidizing, 6G", ["316L oxidizing, 6G, 2000 Pa"]),
+    ("316L oxidizing, 10G", ["316L oxidizing, 10G, 300 Pa"]),
     ("Steel c −10 % / +10 %", ["steel c -10 %", "steel c +10 %"]),
 ])
 def test_bare_skin_sensitivity_table(label, names):
     runs = [load("sensitivity_results.json")["bare_skin"][n] for n in names]
-    got = row(TPS, label, nth=1 if label[0] in "BHS" and "Skin" not in label else 0)
+    got = row(TPS, label, nth=1 if label.startswith(("Base", "Heating", "Steel")) else 0)
     want = [r[k] for k in runs[0] for r in runs]
     assert len(got) == len(want)
     for g, w in zip(got, want):
