@@ -44,15 +44,15 @@ Heating: Sutton–Graves stagnation-point flux on a 4.5 m sphere, scaled by 1/�
 cylinder, then by cos^1.5 Λ for sweep (Λ = 90° − α = 25°). Wall temperature from radiative
 equilibrium with no conduction into the TPS, which reads high.
 
-Shock standoff: Billig (1967) for a cylinder at the crossflow Mach number, M sin α, with a 30–50 %
+Shock standoff: Billig (1967) [8] for a cylinder at the crossflow Mach number, M sin α, with a 30–50 %
 real-gas thinning band.
 
 Mesh: two gmsh slices, the side view (stadium, 50 m × 9 m, at α) and the hull cross-section (a 4.5 m
 circle in the crossflow). The side view is a structured quad boundary layer (growth 1.15, 0.4 m thick)
 with triangles out to a farfield box. The cross-section was rebuilt on 2026-12-28 with graded quads
 from the wall to 5 m off it, growth at most 1.2, and at least 30 cells between the wall and twice the
-expected standoff. `check_mesh.py` tests this at four angles from the stagnation point to 90°. Wall cell Reynolds number is estimated as
-Re_cell = ρ_w a_w Δy / μ_w, with Newtonian wall pressure ρ∞V_n², wall at 1,500 K and Sutherland
+expected standoff. `check_mesh.py` tests this at four angles from the stagnation point to 90°.
+Wall cell Reynolds number is estimated as Re_cell = ρ_w a_w Δy / μ_w, with Newtonian wall pressure ρ∞V_n², wall at 1,500 K and Sutherland
 viscosity. The first-cell height was measured from each mesh, not taken from the input.
 
 SU2 inputs: option names, accepted values and species order were checked against SU2 `master`
@@ -186,8 +186,8 @@ For the standoff, the target is the first suspect. The solution conserves what i
 flowing through the shock layer matches the mass entering it to 3.1, 1.5 and 0.8 % at 15° on the coarse,
 medium and fine grids, halving with each refinement, and total enthalpy is constant through the layer. The
 standoff also agrees with the solution's own gas density. Hornung's cylinder fit, Δ/R = 2.14 ε(1 + ε/2)
-[1], where ε is the freestream density over the average density along the stagnation line, lands within 5 %
-of the fine-grid shock position at half density rise (0.688 m). His earlier linear fit, 2.32 ε, lands within
+[1], where ε is the freestream density over the average density along the stagnation line, comes out about 5 %
+below the fine-grid shock position at half density rise (0.688 m). His earlier linear fit, 2.32 ε, lands within
 1 %. At γ = 1.4 both fits reproduce Billig's perfect-gas constant of 0.386. This shows the standoff is
 consistent with the density, not that the density is right.
 
