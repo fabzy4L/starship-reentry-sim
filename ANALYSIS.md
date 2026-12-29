@@ -1,8 +1,9 @@
 # Belly-first entry of a Starship-like vehicle: correlation checks and CFD case preparation
 
-Fabian Alvarez-Primo, 2026-12-21. Every number here comes from `scripts/analysis_runs.py`
-(results in [docs/analysis_results.json](docs/analysis_results.json)) and the mesh scripts. Vehicle
-parameters are assumptions, not SpaceX data.
+Fabian Alvarez-Primo, 2026-12-21, CFD results added 2026-12-28. The correlation and trajectory
+numbers come from `scripts/analysis_runs.py` (results in
+[docs/analysis_results.json](docs/analysis_results.json)), the mesh numbers from the mesh scripts, and
+the CFD numbers from SU2 output read with `scripts/postprocess.py`. Vehicle parameters are assumptions, not SpaceX data.
 
 ## Introduction
 
@@ -11,7 +12,8 @@ be set up that checks the engineering correlations before anyone trusts it. The 
 correlations (Sutton–Graves, Billig, swept-cylinder heating, radiative equilibrium), a planar 3-DOF
 trajectory with an analytic surrogate field, and an SU2 NEMO case (5-species air, two-temperature).
 This pass reviewed each tier, checked the CFD inputs against the SU2 source, and fixed what did not
-hold up. No CFD solution has been run yet.
+hold up. On 2026-12-28 the cross-section case was run in SU2, first order; those results are below and
+are not grid-converged. The side view has not been run.
 
 ## Methods
 
@@ -27,16 +29,23 @@ equilibrium with no conduction into the TPS, which reads high.
 Shock standoff: Billig (1967) for a cylinder at the crossflow Mach number, M sin α, with a 30–50 %
 real-gas thinning band.
 
-Mesh: gmsh hybrid mesh, structured quad boundary layer (growth 1.15, 0.4 m thick) and triangles
-out to a farfield box. Two slices: the side view (stadium, 50 m × 9 m, at α) and the hull
-cross-section (a 4.5 m circle in the crossflow). Wall cell Reynolds number estimated as
+Mesh: two gmsh slices, the side view (stadium, 50 m × 9 m, at α) and the hull cross-section (a 4.5 m
+circle in the crossflow). The side view is a structured quad boundary layer (growth 1.15, 0.4 m thick)
+with triangles out to a farfield box. The cross-section was rebuilt on 2026-12-28 with graded quads
+from the wall to 5 m off it, growth at most 1.2, and at least 30 cells between the wall and twice the
+expected standoff. `check_mesh.py` tests this at four angles from the stagnation point to 90°. Wall cell Reynolds number estimated as
 Re_cell = ρ_w a_w Δy / μ_w, with Newtonian wall pressure ρ∞V_n², wall at 1,500 K and Sutherland
 viscosity. The first-cell height was measured from each mesh, not taken from the input.
 
 SU2 inputs: option names, accepted values and species order were checked against SU2 `master`
 source on 2026-12-21 (`config_template.cfg`, `option_structure.hpp`, `CDriver.cpp`,
-`CSU2TCLib.cpp`, `CNEMOCompOutput.cpp`) and the NEMO test case `viscwedge_mpp`. SU2 itself was not
-run.
+`CSU2TCLib.cpp`, `CNEMOCompOutput.cpp`) and the NEMO test case `viscwedge_mpp`, and on 2026-12-28 by
+running SU2 v8.6.0.
+
+SU2 runs: cross-section at Mach 20.1, 237 K, 13.5 Pa, isothermal 1,500 K wall, non-catalytic. Stage 1
+starts from a rough shock layer written by `init_shock_layer.py`, because a run started from freestream
+leaves the shock on the wall. Standoff is where the temperature on the stagnation ray passes half its
+rise.
 
 ## Results
 
@@ -70,6 +79,34 @@ about 1,650 K, the silica-tile reuse limit this repo uses (`/trajectory` command
 | Re_cell at Δy = 1e-5 m / 3e-6 m | 2.6 / 0.79 |
 | Δy for Re_cell = 1 | 3.8e-6 m |
 
+### CFD on the cross-section, first order (2026-12-28)
+
+| Grid | Cells | Iterations at CFL 20 | Standoff | Stagnation q_w | State |
+|---|---|---|---|---|---|
+| Coarse | 15,762 | 30,000 | 0.814 m | 0.1555 MW/m² | wall heat still rising 1.1 % per 5,000 iterations |
+| Medium | 43,141 | 4,472 | 0.759 m | 0.1524 MW/m² | still running, rising 0.7 % per 1,000 |
+| Fine | 134,506 | under 100 | not measured | not measured | still running |
+| Target | | | 0.88–1.23 m | 0.196 MW/m² | |
+
+There is no grid-convergence result yet. On the coarse grid the standoff is 7.5 % below the lower end
+of the Billig band and q_w is 21 % below the unswept-cylinder correlation. The medium grid so far has
+the shock closer to the wall, further from the target. The shock spans cells of 0.08 m on the coarse
+grid and 0.04 m on the medium one, so the 0.055 m between them is under one coarse cell.
+
+| Angle from stagnation | 0° | 15° | 30° | 45° | 60° | 75° | 90° |
+|---|---|---|---|---|---|---|---|
+| Coarse q_w (MW/m²) | 0.1555 | 0.1437 | 0.1109 | 0.0712 | 0.0377 | 0.0190 | 0.0090 |
+
+Earlier output showed a second heating peak near 75–78°, up to 0.14 MW/m² and higher than the
+stagnation value. It was left over from start-up. Two coarse runs from the same starting field, one with
+the refined band ending 2.5 m off the wall and one with it ending at 5 m, both started with 0.130 MW/m²
+near 78° and both fell to about 0.016. At 78° the shock stands 2.7 m off the wall, outside the shorter band,
+and the peak still went away there, so the band edge was not the cause.
+
+Second order (stage 2) ran on the coarse grid only. After 18,000 iterations at CFL 0.5 the density
+residual was still near −2.5 and q_w was not symmetric about the stagnation point, so no stage 2 number
+is reported.
+
 ### Problems found and what changed
 
 1. The planned validation compared two different bodies. The CFD mesh was the side view, run 2D
@@ -79,12 +116,13 @@ about 1,650 K, the silica-tile reuse limit this repo uses (`/trajectory` command
    lower than flight, and its stagnation-line q_w should be compared with 0.196 MW/m², not 0.227. The
    remaining 14 % is the spanwise flow, which needs a 3D periodic slab of the swept cylinder.
 2. The SU2 case would not have started. `CONV_NUM_METHOD_FLOW= AUSMPWPLUS` is not an accepted value
-   in current SU2. The NEMO solver takes ROE, AUSM, AUSMPLUSUP2, AUSMPLUSM and MSW. Now AUSMPLUSM,
-   an AUSM variant aimed at hypersonic flows, with AUSM as the fallback the NEMO test cases use.
+   in current SU2. The NEMO solver takes ROE, AUSM, AUSMPLUSUP2, AUSMPLUSM and MSW. It was
+   set to AUSMPLUSM, then to AUSM on 2026-12-28: from the same start AUSMPLUSM gave unphysical points
+   from the second iteration and AUSM gave none.
    Gas model, species order (N2, O2, NO, N, O) and output field names were correct.
 3. The case was set to run explicit at CFL 0.3 for 20,000 iterations, second order from the first
-   step. Now two stages, both implicit with adaptive CFL: first order from freestream to place the
-   shock, then a restart with MUSCL for the heat flux.
+   step. Now two stages, both implicit at fixed CFL: first order from a rough shock layer to
+   place the shock, then a restart with MUSCL for the heat flux. Adaptive CFL was tried and diverged.
 4. The first cell was too tall. 1e-5 m gives Re_cell ≈ 2.6 against a gate of ≲ 1. Now 3e-6 m
    (0.79), confirmed by measuring the generated meshes.
 5. The surrogate standoff (1.6 m) sat only 9 % below perfect-gas Billig while its comment said
@@ -99,8 +137,8 @@ about 1,650 K, the silica-tile reuse limit this repo uses (`/trajectory` command
 8. gmsh's rounded rectangle left 9 mm straight edges at the cap joins. The stadium is now built
    exactly from a rectangle and two disks; wall edges are 0.147–0.150 m everywhere.
 
-Side-view mesh after the changes: 66,255 nodes, 5.0 MB. Cross-section mesh: 18,003 nodes, 1.0 MB.
-Tests: 15 pass.
+Side-view mesh after the changes: 66,255 nodes, 5.0 MB. Cross-section mesh since 2026-12-28: 14,875,
+41,107 and 129,659 nodes at scales 2, 1 and 0.5.
 
 ## Discussion
 
@@ -109,6 +147,11 @@ and 1,470 K numbers reproduce. The weak points were all in the step from correla
 geometry that could not answer the validation question, a config that SU2 would reject, and a wall
 spacing too coarse for heat flux. Each of those would have cost a CFD run or produced a mismatch that
 looked like physics.
+
+The CFD standoff and q_w both come in low, and the cause is not established. For q_w the wall setting
+is one candidate: SU2's default wall is non-catalytic, while Sutton–Graves assumes equilibrium air. A run
+with a recombining wall is meant to test this but has not settled. The first-order scheme and the
+unfinished grid study are the others. For the standoff no cause has been tested.
 
 The largest open number is the post-shock temperature. Perfect gas gives 18,900 K at the crossflow
 Mach number; the surrogate uses 6,700 K, set by hand as an equilibrium-air estimate. The difference
@@ -124,22 +167,20 @@ density ratio that sets the real-gas standoff, replacing the 30–50 % rule of t
 - Stagnation-line heating only, laminar, cold-wall correlation, no catalytic-wall or radiative
   heating terms. Radiative-equilibrium wall temperature ignores conduction into the TPS.
 - The surrogate field is a picture built from correlations, not a flow solution.
-- SU2 option names were checked against source, not against an installed `SU2_CFD`. The first run
-  is the real check.
+- The CFD results are first order, on a non-catalytic wall, and not grid-converged. Only the coarse
+  grid has run long enough to quote, and its wall heat was still rising slowly.
 - 2D only. No flaps, no nose ogive, no 3D crossflow.
 
 ## Next steps
 
-1. Run the cross-section case in SU2 (stage 1, then 2) and compare standoff with 0.88–1.23 m and
-   stagnation-line q_w with 0.196 MW/m². Three grid levels (`make_mesh.py --scale 2, 1, 0.5`).
+1. Finish the medium and fine grids of the cross-section case, get stage 2 to converge, and settle how
+   much of the q_w gap comes from the non-catalytic wall.
 2. Equilibrium air from partition functions: post-shock T, composition and density ratio at the
    peak-heating point.
 3. 3D periodic slab of the swept cylinder to close the 14 % spanwise gap.
-4. `postprocess.py` for the SU2 PARAVIEW file (`vol_solution.vtu`), which is where
-   `Heat_Flux` lands; the NEMO `surface.csv` holds conservative variables only.
 
 ## Declarations
 
 Code review, the fixes and this write-up were done with Claude Code (Anthropic) as an assistant.
-All numbers were produced by the scripts in this repository and can be regenerated with
-`python scripts/analysis_runs.py`.
+The correlation and trajectory numbers can be regenerated with `python scripts/analysis_runs.py`; the
+CFD numbers need the SU2 runs described above.
