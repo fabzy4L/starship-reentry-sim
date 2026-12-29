@@ -78,3 +78,7 @@ python scripts/postprocess.py --case heg cfd/su2/heg   # after a run
 **Caveat:** vehicle parameters are assumptions; the surrogate field is not a flow solution; SU2
 stage 1 has been run on the cross-section only (v8.6.0), its results are not grid-converged, and
 stage 2 has not yet given a usable solution. The side view has not been run.
+
+## Licence
+
+[MIT](LICENSE).
