@@ -79,20 +79,24 @@ TILED = {
 
 
 # Total hemispherical emissivity of 316L while it oxidizes in low-pressure air, against temperature [K].
-# L. Barka, doctoral thesis, Perpignan 2018 (HAL tel-02052241), Table 5.15 (printed p. 154),
-# checked against the page. The author gives 5 % precision. There is no 304L value in that work. 4G is
-# 300 Pa in Table 5.15 and 2000 Pa in Table 5.16; 10G has more points than the five used here.
+# L. Barka, doctoral thesis, Perpignan 2018 (HAL tel-02052241), Table 5.15 (printed p. 154), read from
+# the page. The author gives 5 % precision. Table 5.16 lists 4G at 2000 Pa, Table 5.15 at 300 Pa.
+# 10G was cooled from 1280 to 1251 K during the test and its emissivity rose from 0.42 to 0.46 while
+# it cooled, so only its points at a new highest temperature are used.
 EMISSIVITY_316L = {
-    "3G, 300 Pa": ((1163, 1279, 1367, 1468), (0.38, 0.63, 0.70, 0.82)),
-    "6G, 2000 Pa": ((1208, 1294, 1327, 1389, 1456), (0.50, 0.67, 0.75, 0.80, 0.85)),
-    "10G, 300 Pa": ((1220, 1251, 1280, 1409, 1507), (0.36, 0.46, 0.42, 0.63, 0.72)),
+    "3G, 300 Pa": ((1163, 1279, 1367, 1468, 1548), (0.38, 0.63, 0.70, 0.82, 0.82)),
+    "6G, 2000 Pa": ((1208, 1294, 1327, 1389, 1456, 1501), (0.50, 0.67, 0.75, 0.80, 0.85, 0.83)),
+    "10G, 300 Pa": ((1220, 1280, 1409, 1507, 1579), (0.36, 0.42, 0.635, 0.72, 0.77)),
     "4G": ((1159, 1179, 1204, 1285, 1494, 1564), (0.45, 0.71, 0.73, 0.82, 0.80, 0.88)),
 }
+# 304L over 316L, both oxidized 5 h in air at 973 K: spectral emissivity at 5 um 0.45 against 0.50
+# (Cao et al. 2013, as quoted by Barka, p. 142). The only side-by-side comparison found.
+RATIO_304L = 0.45 / 0.50
 
 
-def oxidizing(sample: str, T_hot: float) -> float:
+def oxidizing(sample: str, T_hot: float, factor: float = 1.0) -> float:
     """Emissivity at the hottest temperature reached so far; held at the end values outside the data."""
-    return float(np.interp(T_hot, *EMISSIVITY_316L[sample]))
+    return factor * float(np.interp(T_hot, *EMISSIVITY_316L[sample]))
 
 
 def steel_only(**kw) -> list[tps.Layer]:
@@ -108,6 +112,8 @@ BARE = {
     "emissivity 0.8": {"bare_emissivity": 0.8},
     "emissivity 0.9, already oxidized": {"bare_emissivity": 0.9},
     **{f"316L oxidizing, {s}": {"bare_emissivity": partial(oxidizing, s)} for s in EMISSIVITY_316L},
+    "10G scaled to 304L": {"bare_emissivity": partial(oxidizing, "10G, 300 Pa", factor=RATIO_304L)},
+    "emissivity 0.37, clean 304L": {"bare_emissivity": 0.37},
     "skin 3 mm": {"layers": steel_only(skin_m=0.003)},
     "skin 5 mm": {"layers": steel_only(skin_m=0.005)},
     "steel c -10 %": {"layers": steel_only(steel=scaled(tps.STEEL_304L, c=0.9))},

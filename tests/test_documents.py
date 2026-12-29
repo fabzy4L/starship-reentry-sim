@@ -83,6 +83,8 @@ def test_cfd_checks_table():
     ("316L oxidizing, 6G", ["316L oxidizing, 6G, 2000 Pa"]),
     ("316L oxidizing, 10G", ["316L oxidizing, 10G, 300 Pa"]),
     ("316L oxidizing, 4G", ["316L oxidizing, 4G"]),
+    ("10G scaled to 304L", ["10G scaled to 304L"]),
+    ("Emissivity 0.37, clean", ["emissivity 0.37, clean 304L"]),
     ("Steel c −10 % / +10 %", ["steel c -10 %", "steel c +10 %"]),
 ])
 def test_bare_skin_sensitivity_table(label, names):
