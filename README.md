@@ -9,7 +9,7 @@ correlations up to a thermochemical non-equilibrium CFD case. Write-up of the fi
 | Correlations | `reentry.correlations` | stagnation heating, standoff, shock jumps, wall T, wall cell Re |
 | Trajectory | `reentry.trajectory` | V–h path, q(t), g(t), peak-heating point |
 | Surrogate field | `reentry.field` | analytic T field + O-grid overlay (`out/field.png`) |
-| CFD setup | `reentry.mesh`, `reentry.su2_case` | gmsh hybrid BL mesh + SU2 NEMO configs (two slices, two stages) |
+| CFD setup | `reentry.mesh`, `reentry.su2_case` | gmsh meshes (cross-section: quads through the shock layer; side view: hybrid boundary layer) + SU2 NEMO configs (two slices, two stages) |
 
 ## Study track
 
@@ -25,7 +25,7 @@ with checks in `tests/test_study.py`. Claude coaches there and doesn't write the
 | Meshing | gmsh (`pip install -e ".[mesh]"`) | On Linux also `sudo apt install libglu1-mesa` |
 | CFD | SU2 v8 with NEMO | Prebuilt binaries at su2code.github.io include `SU2_NONEQ`; Mutation++ needs a source build |
 | Parallel runs | MPI | MS-MPI on Windows, OpenMPI on Linux/WSL |
-| Viewing results | ParaView | `vol_solution.vtu` carries `Heat_Flux`, `Y_Plus` and `Mach`; read it from Python with meshio. The NEMO `surface.csv` holds conservative variables only |
+| Viewing results | ParaView | `vol_solution.vtu` carries `Heat_Flux` and `Mach`; `scripts/postprocess.py` reads it. `Y_Plus` is in the file too, but NEMO writes it as all zeros, so the script computes y+ itself. The NEMO `surface.csv` holds conservative variables only |
 
 SU2 runs on CPU. A 2D case runs on a laptop.
 
@@ -39,10 +39,13 @@ python scripts/plot_field.py
 python scripts/make_mesh.py --section cross       # hull cross-section (validation slice)
 python scripts/make_mesh.py --section side        # side view at alpha
 python scripts/check_mesh.py cfd/su2/mesh_starship_2d_cross.su2
+python scripts/init_shock_layer.py cfd/su2/mesh_starship_2d_cross.su2 cfd/su2/starship_2d_cross_s1.cfg --standoff 1.2 --out cfd/su2/init_cross.csv
 python scripts/analysis_runs.py                   # numbers and figures in ANALYSIS.md
 python scripts/tps_analysis.py                    # tile + steel skin conduction, ANALYSIS_tps.md
 ```
-Then, in `cfd/su2/`: run stage 1, then stage 2 (it restarts from stage 1).
+`init_shock_layer.py` writes the rough shock layer the cross-section case starts from. From a uniform
+freestream the shock stays stuck to the wall, so stage 1 needs that file. Then, in `cfd/su2/`: run
+stage 1, then stage 2 (it restarts from stage 1).
 ```bash
 mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg
 mpirun -n 4 SU2_CFD starship_2d_cross_s2.cfg
@@ -55,5 +58,6 @@ Assumed 120 t, L/D 0.25, α 65°, γ₀ −1.2°, no bank: peak swept-cylinder s
 (2.4 g, then 3.0 g) because constant L/D with no bank gives a phugoid; `--bank 60` removes it and
 gives one peak of 4.3 g with 12 % more heating. See [ANALYSIS.md](ANALYSIS.md).
 
-**Caveat:** vehicle parameters are assumptions; the surrogate field is not a flow solution; the SU2
-configs were checked against SU2 source, not yet run.
+**Caveat:** vehicle parameters are assumptions; the surrogate field is not a flow solution; SU2
+stage 1 has been run on the cross-section only (v8.6.0), its results are not grid-converged, and
+stage 2 has not yet given a usable solution. The side view has not been run.
