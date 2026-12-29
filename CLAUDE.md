@@ -50,6 +50,7 @@ python scripts/plot_field.py --alpha 65    # surrogate field -> out/field.png
 python scripts/make_mesh.py --section cross   # -> cfd/su2/mesh_starship_2d_cross.su2
 python scripts/make_mesh.py --section side --alpha 65
 python scripts/check_mesh.py cfd/su2/mesh_starship_2d_cross.su2   # markers, first cell, Re_cell
+python scripts/init_shock_layer.py cfd/su2/mesh_starship_2d_cross.su2 cfd/su2/starship_2d_cross_s1.cfg --standoff 1.2 --out cfd/su2/init_cross.csv   # cross stage 1 starts from this
 python scripts/analysis_runs.py            # regenerates ANALYSIS.md numbers + docs/figures
 cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CFD starship_2d_cross_s2.cfg
 ```
@@ -65,10 +66,16 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   under SU2 v8.6.0 (prebuilt linux64-mpi, NEMO present) on 2026-12-28 and every option
   was accepted. `CFL_ADAPT` is `NO` because adaptation diverged at iteration 1025, and
   capping the ceiling at 5, 10 or 20 diverges too (tested 2026-12-28; `su2_case.py`
-  docstring has every residual). Do not tune the CFL further: **no run on the current
-  cross-section grid produces a bow shock at all**, including an inviscid slip-wall
-  control, because the mesh has two cells where the shock has to stand. The mesh comes
-  first; see the roadmap.
+  docstring has every residual). Keep stage 1 at CFL 0.5: from the seeded start below,
+  CFL 2 threw 3e5 Pa spikes at the shoulder and CFL 10 diverged.
+- **The cross-section case must start from a rough shock layer, not freestream**
+  (`scripts/init_shock_layer.py` writes `init_cross.csv`). From freestream the shock forms
+  on the wall and stays there, because the 3-6 µm wall cells set the local time step: it
+  was under 1 mm off the wall on all three old grids, and 1 mm off after 5,000 iterations
+  on the current coarse grid, which passes every mesh gate. `postprocess.py` reads that as
+  about 0.000 m. A falling residual does not show the shock has stood off, so measure the
+  standoff. The starting standoff is a guess: run from two values that bracket the answer
+  and check they converge to the same place. Not tested: this start on the old grid.
 - Wall heat flux comes from the PARAVIEW file (`Heat_Flux`, with `Y_Plus`,
   `Skin_Friction_Coefficient` and `Temperature_tr`/`_ve`), not from `surface.csv`:
   under NEMO the surface writer ignores `VOLUME_OUTPUT` and emits conservative
@@ -76,12 +83,12 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   solvers do, so anything reading SU2 output here targets `vol_solution.vtu`.
 - Mesh quality gates before any production run: first-cell height giving cell Reynolds
   number ≲ 1 at the wall, y+ < 1, BL growth ratio ≤ 1.2, and a grid-convergence check
-  (3 levels) on stagnation-line heat flux. One more gate, added 2026-12-28 after the
-  grid that met the others still produced no shock: **resolution in the shock layer**,
+  (3 levels) on stagnation-line heat flux. One more gate, added 2026-12-28, checked by
+  `check_mesh.py`: **resolution in the shock layer**,
   at least ~30 cells between the wall and twice the expected standoff, growth ≤ 1.2
-  across the boundary-layer-to-outer-mesh join. The current grid puts 110 of 142 radial
-  nodes inside the first 10 cm and 4 between 0.5 and 1.5 m, and jumps from 0.046 m to
-  0.60 m to 11.5 m cells right where the shock belongs.
+  across the boundary-layer-to-outer-mesh join. The old grid had 4 radial nodes between
+  0.5 and 1.5 m and jumped from 0.046 m to 0.60 m to 11.5 m cells there. The current
+  cross-section grids pass at scales 2, 1 and 0.5.
 - Outputs go in `out/` (git-ignored). Never commit meshes > 20 MB or solver restarts.
 
 ## Validation targets (in order)
@@ -94,15 +101,16 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
 4. Only then: flaps, Edney-type shock interaction studies, 3D.
 
 ## Roadmap / open work
-- [ ] **Shock-layer mesh (blocks everything in the CFD tier).** `mesh.py` grades the
-      boundary layer correctly (1.15 growth from 6 µm out to 0.31 m) and then hands off
-      to an unstructured outer mesh with 0.5-11.5 m cells, so the bow shock at 0.88-1.23 m
-      has two cells to form in and is smeared away. Refine out to ~2.5 m at growth ≤ 1.2
-      and re-run stage 1 before touching the solver settings again.
+- [x] Shock-layer mesh for the cross-section: graded quads out to 2.5 m at growth ≤ 1.2,
+      gated in `check_mesh.py`. The side view still uses the old recipe.
+- [ ] Target 3 on the cross-section. Coarse grid, first order, converged 2026-12-28
+      (rms[Rho_0] -4.13): standoff 0.814 m and q_w 0.080 MW/m², both below target. Still
+      to do: medium and fine grids, stage 2, and how much of the q_w gap comes from the
+      non-catalytic wall (SU2's default; Sutton–Graves assumes equilibrium air).
 - [x] `postprocess.py`: reads `Heat_Flux` off the wall in the SU2 PARAVIEW file,
       measures shock standoff on the stagnation ray and compares both against the
       target-3 numbers. Built-in reader for binary-appended VTK XML, `meshio` optional
-      (`pip install -e ".[post]"`). This is what measured the zero standoff.
+      (`pip install -e ".[post]"`). It measured the zero standoff on the old grids.
 - [ ] Billig shock-shape fit vs. CFD shock location.
 - [ ] Add flap geometry; study hinge-gap heating (Edney IV is a hypothesis, not a fact).
 - [x] Coupled TPS conduction: tile (silica, ε≈0.85) + steel substrate 1D transient (`tps.py`, ANALYSIS_tps.md; material values assumed).
