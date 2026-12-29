@@ -67,7 +67,9 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   was accepted. `CFL_ADAPT` is `NO` because adaptation diverged at iteration 1025, and
   capping the ceiling at 5, 10 or 20 diverges too (tested 2026-12-28; `su2_case.py`
   docstring has every residual). Keep stage 1 at CFL 0.5: from the seeded start below,
-  CFL 2 threw 3e5 Pa spikes at the shoulder and CFL 10 diverged.
+  CFL 2 threw 3e5 Pa spikes at the shoulder and CFL 10 diverged. Once settled, the coarse
+  grid runs at CFL 20. A field interpolated onto another grid goes unphysical if started
+  there; 1,000 iterations at 0.5 and 1,000 at 5 first kept medium and fine clean.
 - **The cross-section case must start from a rough shock layer, not freestream**
   (`scripts/init_shock_layer.py` writes `init_cross.csv`). From freestream the shock forms
   on the wall and stays there, because the 3-6 µm wall cells set the local time step: it
@@ -76,11 +78,15 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
   about 0.000 m. A falling residual does not show the shock has stood off, so measure the
   standoff. The starting standoff is a guess: run from two values that bracket the answer
   and check they converge to the same place. Not tested: this start on the old grid.
-- Wall heat flux comes from the PARAVIEW file (`Heat_Flux`, with `Y_Plus`,
+- Wall heat flux comes from the PARAVIEW file (`Heat_Flux`, with
   `Skin_Friction_Coefficient` and `Temperature_tr`/`_ve`), not from `surface.csv`:
   under NEMO the surface writer ignores `VOLUME_OUTPUT` and emits conservative
   variables only. This case writes no `surface_flow.csv` at all, whatever other SU2
-  solvers do, so anything reading SU2 output here targets `vol_solution.vtu`.
+  solvers do, so anything reading SU2 output here targets `vol_solution.vtu`. `Y_Plus` is in
+  that file but all zeros; `postprocess.py` computes y+ itself.
+- `maxHF` in `history.csv` is an 8-norm over the wall nodes, (Σ q⁸)^(1/8). It grows with
+  the node count and is not the largest wall value: 0.204 MW/m² on the coarse grid, where
+  the hottest node is at 0.1555. Read peak q_w from `postprocess.py`.
 - Mesh quality gates before any production run: first-cell height giving cell Reynolds
   number ≲ 1 at the wall, y+ < 1, BL growth ratio ≤ 1.2, and a grid-convergence check
   (3 levels) on stagnation-line heat flux. One more gate, added 2026-12-28, checked by
@@ -101,12 +107,24 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
 4. Only then: flaps, Edney-type shock interaction studies, 3D.
 
 ## Roadmap / open work
-- [x] Shock-layer mesh for the cross-section: graded quads out to 2.5 m at growth ≤ 1.2,
-      gated in `check_mesh.py`. The side view still uses the old recipe.
-- [ ] Target 3 on the cross-section. Coarse grid, first order, 30,000 iterations 2026-12-28
-      (rms[Rho_0] -4.13): standoff 0.814 m and q_w 0.080 MW/m², both below target. Total
-      wall heat was still rising about 3 % per 3,000 iterations, so not final. Still
-      to do: medium and fine grids, stage 2, and how much of the q_w gap comes from the
+- [x] Shock-layer mesh for the cross-section: graded quads out to 5 m at growth ≤ 1.2,
+      gated in `check_mesh.py` at four angles. The first version stopped at 2.5 m and fails
+      at 90°. The side view still uses the old recipe.
+- [ ] Target 3 on the cross-section, not met. Coarse grid (15,762 cells), first order, 30,000
+      iterations at CFL 20, 2026-12-28 (rms[Rho_0] -5.19): standoff 0.814 m, 7.5 % below
+      0.88 m; q_w 0.1555 MW/m², 21 % below 0.196. Total wall heat was still rising 1.1 %
+      per 5,000 iterations. Starts at 0.6 and 1.8 m both reached 0.814 m.
+      **Not grid-converged**, so the three-level gate above is not met. Standoff falls with
+      refinement: 0.814 m coarse, 0.758 m medium (20,000 iterations), 0.715 m fine
+      (10,000). At half wall pressure instead of half temperature rise it
+      is 0.743, 0.716 and 0.698 m, so some of the coarse value is shock smearing. q_w is
+      0.1580 MW/m² on medium and 0.1540 on fine, both still rising slowly.
+      q_w falls steadily from 0° to 90°. The peak near 75-78° in earlier output was left
+      over from start-up: 0.130 MW/m² at the start, 0.016 after, with the refined band
+      ending at 2.5 m or 5 m alike, so the band edge did not cause it.
+      Stage 2 on the coarse grid: 18,000 iterations at CFL 0.5 without converging, q_w
+      lopsided about stagnation. No usable number.
+      Not explained: the low standoff, and how much of the q_w gap comes from the
       non-catalytic wall (SU2's default; Sutton–Graves assumes equilibrium air).
 - [x] `postprocess.py`: reads `Heat_Flux` off the wall in the SU2 PARAVIEW file,
       measures shock standoff on the stagnation ray and compares both against the
