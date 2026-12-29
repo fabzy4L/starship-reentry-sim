@@ -103,8 +103,9 @@ cd cfd/su2 && mpirun -n 4 SU2_CFD starship_2d_cross_s1.cfg && mpirun -n 4 SU2_CF
 ## Roadmap / open work
 - [x] Shock-layer mesh for the cross-section: graded quads out to 2.5 m at growth ≤ 1.2,
       gated in `check_mesh.py`. The side view still uses the old recipe.
-- [ ] Target 3 on the cross-section. Coarse grid, first order, converged 2026-12-28
-      (rms[Rho_0] -4.13): standoff 0.814 m and q_w 0.080 MW/m², both below target. Still
+- [ ] Target 3 on the cross-section. Coarse grid, first order, 30,000 iterations 2026-12-28
+      (rms[Rho_0] -4.13): standoff 0.814 m and q_w 0.080 MW/m², both below target. Total
+      wall heat was still rising about 3 % per 3,000 iterations, so not final. Still
       to do: medium and fine grids, stage 2, and how much of the q_w gap comes from the
       non-catalytic wall (SU2's default; Sutton–Graves assumes equilibrium air).
 - [x] `postprocess.py`: reads `Heat_Flux` off the wall in the SU2 PARAVIEW file,
