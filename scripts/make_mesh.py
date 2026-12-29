@@ -16,11 +16,13 @@ ap.add_argument("--scale", type=float, default=1.0,
                 help="multiply wall, shock-layer and far sizes (2 = coarse, 0.5 = fine) for a grid "
                      "study. The first cell shrinks with it but is never raised above "
                      "--first-cell, which is already near the wall cell Reynolds gate")
+ap.add_argument("--shock-reach", type=float, default=5.0,
+                help="cross slice: how far off the wall [m] the refined shock band extends")
 ap.add_argument("--out", default=None)
 ap.add_argument("--gui", action="store_true")
 a = ap.parse_args()
 out = a.out or f"cfd/su2/mesh_starship_2d_{a.section}.su2"
 print(build_mesh(out, body=Stadium(alpha_deg=a.alpha), section=a.section,
                  first_cell=a.first_cell * min(a.scale, 1.0), wall_size=0.15 * a.scale,
-                 shock_size=0.04 * a.scale,
+                 shock_size=0.04 * a.scale, shock_reach=a.shock_reach,
                  far_size=4.0 * a.scale, gui=a.gui))

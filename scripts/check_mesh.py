@@ -9,6 +9,11 @@ The shock-layer gate walks the stagnation ray (y = cy, upstream of the circle) c
 from the wall to twice the expected standoff. Counting cells is not enough: the grid
 used before 2026-12-28 had 47 inside 2.5 m at the coarse level, with two of them where the
 shock stands. So the gate is on size: no cell on the ray thicker than reach / 30, and no jump between neighbours above 1.2.
+
+The same gate runs on rays at 0, 30, 60 and 90 deg from stagnation, because the shock moves
+away from the body round the shoulder. A first O-grid refined to a constant 2.5 m passed at
+0 deg while the shock left the refined band near 73 deg. Off the stagnation ray the reach is
+Billig's shock distance for the thickest layer expected (--standoff), if that is larger.
 """
 from __future__ import annotations
 
@@ -19,7 +24,9 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from reentry.atmosphere import atmosphere
-from reentry.correlations import wall_cell_reynolds
+from reentry.correlations import billig_shock_shape, wall_cell_reynolds
+
+RAYS_DEG = (0, 30, 60, 90)
 
 
 def read_su2(path: str):
@@ -68,9 +75,22 @@ def ray_cell_sizes(pts: np.ndarray, elems: list[tuple[int, ...]], cy: float = 0.
     return d[np.r_[True, np.diff(d) > 1e-8]]
 
 
+def ray_cell_sizes_at(pts: np.ndarray, elems: list[tuple[int, ...]], theta_deg: float,
+                      x_wall: float = -4.5) -> np.ndarray:
+    """ray_cell_sizes along the ray theta_deg round from stagnation, for a circle at (0, 0)."""
+    c, s = math.cos(math.radians(theta_deg)), math.sin(math.radians(theta_deg))
+    turned = np.column_stack([pts[:, 0] * c - pts[:, 1] * s, pts[:, 0] * s + pts[:, 1] * c])
+    return ray_cell_sizes(turned, elems, x_wall=x_wall)
+
+
 def shock_layer_gate(heights: np.ndarray, reach: float = 2.5, min_cells: int = 30,
-                     max_growth: float = 1.2) -> dict:
-    """Shock-layer resolution on the stagnation ray, out to `reach` from the wall [m]."""
+                     max_growth: float = 1.2, max_size: float | None = None) -> dict:
+    """Shock-layer resolution on one ray, out to `reach` from the wall [m].
+
+    max_size defaults to reach / min_cells. Rays with a longer reach pass the stagnation
+    value, so a thicker layer does not buy coarser cells.
+    """
+    max_size = reach / min_cells if max_size is None else max_size
     h = np.diff(heights)
     n = int(np.searchsorted(heights[:-1], reach - 1e-9))  # cells starting inside reach
     h = h[:n]
@@ -81,7 +101,7 @@ def shock_layer_gate(heights: np.ndarray, reach: float = 2.5, min_cells: int = 3
         "cells_in_band": int(np.sum((heights[:n] >= 0.5) & (heights[:n] < 1.5))),
         "max_size": float(h.max()) if n else math.inf,
         "max_growth": float(growth.max()),
-        "ok": bool(covered and n >= min_cells and h.max() <= reach / min_cells
+        "ok": bool(covered and n >= min_cells and h.max() <= max_size * (1 + 1e-6)
                    and growth.max() <= max_growth * (1 + 1e-6)),
     }
 
@@ -102,6 +122,9 @@ def main() -> None:
     ap.add_argument("--t-wall", type=float, default=1500.0)
     ap.add_argument("--reach", type=float, default=2.5,
                     help="shock-layer gate: distance off the wall [m], twice the expected standoff")
+    ap.add_argument("--standoff", type=float, default=1.23,
+                    help="thickest stagnation standoff expected [m]; sets Billig's shock distance "
+                         "on the rays at 30, 60 and 90 deg")
     a = ap.parse_args()
 
     pts, markers = read_su2(a.mesh)
@@ -122,10 +145,18 @@ def main() -> None:
     x_wall = -float(r.mean())
     at_stag = np.abs(pts[wall_nodes] - [x_wall, 0.0]).max(axis=1).min() < 1e-9
     print(f"wall node at the stagnation point: {'yes' if at_stag else 'no'}")
-    g = shock_layer_gate(ray_cell_sizes(pts, read_elements(a.mesh), x_wall=x_wall), a.reach)
-    print(f"shock layer to {a.reach} m: {g['cells']} cells, {g['cells_in_band']} between 0.5 and "
-          f"1.5 m, largest {g['max_size']:.3f} m (gate: <= {a.reach / 30:.3f}), growth up to "
-          f"{g['max_growth']:.3f} (gate: <= 1.2) -> {'PASS' if g['ok'] else 'FAIL'}")
+    elems = read_elements(a.mesh)
+    mach = a.v * math.sin(math.radians(a.alpha)) / atmosphere(a.h).a
+    ok = True
+    for theta in RAYS_DEG:
+        reach = max(a.reach, billig_shock_shape(-x_wall, mach, theta, a.standoff))
+        g = shock_layer_gate(ray_cell_sizes_at(pts, elems, theta, x_wall), reach,
+                             max_size=a.reach / 30)
+        ok &= g["ok"]
+        print(f"shock layer at {theta:2d} deg to {reach:.2f} m: {g['cells']} cells, largest "
+              f"{g['max_size']:.3f} m (gate: <= {a.reach / 30:.3f}), growth up to "
+              f"{g['max_growth']:.3f} (gate: <= 1.2) -> {'PASS' if g['ok'] else 'FAIL'}")
+    print(f"shock-layer gate: {'PASS' if ok else 'FAIL'}")
 
 
 if __name__ == "__main__":

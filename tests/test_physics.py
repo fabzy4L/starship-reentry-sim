@@ -7,6 +7,7 @@ import pytest
 
 from reentry.atmosphere import atmosphere
 from reentry.correlations import (
+    billig_shock_shape,
     billig_standoff,
     normal_shock,
     radiative_equilibrium_temp,
@@ -137,7 +138,7 @@ def _heights(zones):
 
 @pytest.mark.parametrize("scale", [2.0, 1.0, 0.5])
 def test_ogrid_layers_pass_the_shock_layer_gate(scale):
-    zones = ogrid_layers(3e-6 * min(scale, 1), 1.15, 0.04 * scale, 2.5, 0.25 * scale)
+    zones = ogrid_layers(3e-6 * min(scale, 1), 1.15, 0.04 * scale, 5.0, 0.25 * scale)
     h = _heights(zones)
     assert h[1] == pytest.approx(3e-6 * min(scale, 1))
     assert sum(map(zone_thickness, zones)) == pytest.approx(h[-1])
@@ -159,6 +160,33 @@ def test_shock_layer_gate_rejects_the_grid_that_lost_the_shock():
     jump = np.r_[np.arange(0, 1.0, 0.05), np.arange(1.0, 2.7, 0.08)]
     assert gate(jump)["max_size"] < 2.5 / 30 and not gate(jump)["ok"]  # 1.6x jump
     assert not gate(np.arange(0, 2.0, 0.04))["ok"]  # stops short of the reach
+
+
+def test_billig_shock_shape_hand_check():
+    # On the nose ray it returns the standoff; at x = 0 (90 deg) the hyperbola inverts by hand:
+    # sqrt(1 + y^2 t^2 / Rc^2) = 1 + (R + D) t^2 / Rc, with t = tan(asin(1/M)).
+    r, m, d = 4.5, 20.1244, 1.23
+    assert billig_shock_shape(r, m, 0.0) == pytest.approx(billig_standoff(r, m))
+    assert billig_shock_shape(r, m, 0.0, d) == pytest.approx(d)
+    rc = r * 1.386 * math.exp(1.8 / (m - 1) ** 0.75)
+    t2 = 1 / (m**2 - 1)
+    y = rc / math.sqrt(t2) * math.sqrt((1 + (r + d) * t2 / rc) ** 2 - 1)
+    assert billig_shock_shape(r, m, 90.0, d) == pytest.approx(y - r)
+    assert y - r == pytest.approx(4.83, abs=0.01)
+
+
+def test_mesh_gate_follows_the_shock_round_the_shoulder():
+    # Refined to 2.5 m: fine on the nose, too coarse where the shock stands at 90 deg.
+    cm = _check_mesh()
+    at_90 = billig_shock_shape(4.5, 20.1244, 90.0, 1.23)
+    for reach, ok_90 in ((2.5, False), (5.0, True)):
+        h = _heights(ogrid_layers(3e-6, 1.15, 0.08, reach, 0.6))
+        h = np.r_[h, h[-1] + 0.6 * np.arange(1, 6)]
+        assert cm.shock_layer_gate(h, 2.5)["ok"]
+        assert cm.shock_layer_gate(h, at_90, max_size=2.5 / 30)["ok"] == ok_90
+    # a ray at 90 deg reads the spacing above the circle, not in front of it
+    pts = np.array([[-1, 4.5], [1, 4.5], [1, 5.5], [-1, 5.5]], dtype=float)
+    assert cm.ray_cell_sizes_at(pts, [(0, 1, 2, 3)], 90.0) == pytest.approx([0.0, 1.0])
 
 
 def test_ray_cell_sizes_reads_quads_and_triangles():
@@ -203,7 +231,11 @@ def test_cross_mesh_has_a_stagnation_node_and_a_resolved_shock_layer(tmp_path):
     assert set(markers) == {"wall", "farfield"}
     wall = np.unique(markers["wall"])
     assert np.abs(pts[wall] - [-4.5, 0.0]).max(axis=1).min() < 1e-9
-    assert cm.shock_layer_gate(cm.ray_cell_sizes(pts, cm.read_elements(str(m))))["ok"]
+    elems = cm.read_elements(str(m))
+    for theta in cm.RAYS_DEG:
+        reach = max(2.5, billig_shock_shape(4.5, 20.1244, theta, 1.23))
+        assert cm.shock_layer_gate(cm.ray_cell_sizes_at(pts, elems, theta), reach,
+                                   max_size=2.5 / 30)["ok"], theta
 
 
 def test_sutherland_reference_point():

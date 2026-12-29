@@ -53,6 +53,40 @@ def billig_standoff(r_n: float, mach: float, body: str = "cylinder") -> float:
     raise ValueError("body must be 'sphere' or 'cylinder'")
 
 
+def billig_shock_shape(
+    r_n: float, mach: float, theta_deg: float, standoff: float | None = None,
+) -> float:
+    """Distance [m] from a cylinder to its bow shock along the ray at theta_deg from stagnation.
+
+    Billig (1967), J. Spacecraft Rockets 4(6), 822-823, hyperbola fitted to perfect-gas
+    (gamma = 1.4) shocks:
+        x = R + D - Rc cot^2(b) [sqrt(1 + y^2 tan^2(b) / Rc^2) - 1]
+        Rc / R = 1.386 exp(1.8 / (M - 1)^0.75)   (cylinder)
+    with b the shock angle far downstream, taken as the Mach angle for a blunt cylinder.
+    `standoff` replaces the perfect-gas D when a thinner real-gas layer is expected; the
+    nose radius Rc is still the perfect-gas one, so away from theta = 0 the result is an
+    estimate for sizing a mesh, not a validated shape. For theta from 0 to 90 deg.
+    """
+    if not 0.0 <= theta_deg <= 90.0:
+        raise ValueError("theta_deg must be between 0 and 90")
+    d = billig_standoff(r_n, mach) if standoff is None else standoff
+    rc = r_n * 1.386 * math.exp(1.8 / (mach - 1.0) ** 0.75)
+    t2 = math.tan(math.asin(1.0 / mach)) ** 2
+    c, s = math.cos(math.radians(theta_deg)), math.sin(math.radians(theta_deg))
+
+    def outside(r: float) -> bool:
+        y = r * s
+        return r * c > r_n + d - rc / t2 * (math.sqrt(1.0 + y * y * t2 / rc**2) - 1.0)
+
+    lo, hi = r_n, 2.0 * (r_n + d)
+    while not outside(hi):
+        hi *= 2.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (lo, mid) if outside(mid) else (mid, hi)
+    return hi - r_n
+
+
 def normal_shock(mach: float, gamma: float = 1.4) -> dict[str, float]:
     """Calorically perfect normal-shock jump ratios.
 

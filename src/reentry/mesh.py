@@ -144,7 +144,7 @@ def build_mesh(
     wall_size: float = 0.15,
     far_size: float = 4.0,
     shock_size: float = 0.04,
-    shock_reach: float = 2.5,
+    shock_reach: float = 5.0,
     gui: bool = False,
 ) -> Path:
     """Write an SU2 mesh with markers `wall` and `farfield`.
@@ -152,6 +152,11 @@ def build_mesh(
     first_cell 3e-6 m gives a wall cell Reynolds number of about 1 at the default
     peak-heating point (see correlations.wall_cell_reynolds); recompute it for other
     trajectory points.
+
+    shock_reach is where the refined band ends, at every angle. The shock stands under 1 m off
+    the nose but about 4.2 m off the wall at 90 deg (coarse to fine runs, 2026-12-28), and a
+    2.5 m band lost it near 73 deg. 5.0 m covers Billig's shape at 90 deg for a 1.23 m
+    standoff (4.83 m); check_mesh.py gates it.
     """
     import gmsh  # noqa: PLC0415  (optional dependency)
 
