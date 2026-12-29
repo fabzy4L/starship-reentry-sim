@@ -14,6 +14,17 @@ Why `vol_solution.vtu` instead of `surface.csv`:
   `Skin_Friction_Coefficient`, and `Temperature_tr`/`_ve` are written to the PARAVIEW
   volume file (verified against SU2 v8.6.0 in `reentry.su2_case`).
 
+Two readings that look like checks and are not (found 2026-12-28 on the O-grid runs):
+  * SU2 v8.6.0 writes `Y_Plus` as zeros everywhere in this NEMO case. An all-zero array is
+    treated as missing, and y+ is computed from the solution instead (`wall_y_plus`).
+  * `maxHF` in `history.csv` is the hottest wall point, not the stagnation point. In the
+    first-order runs it sat at 75 deg, near 1.9x the stagnation value, so 0.19-0.20 MW/m^2
+    there is not agreement with the 0.196 target. The table prints the peak and its angle.
+
+Where q_w is sampled: the wall node nearest (cx - R, cy). The current cross-section meshes
+have a node exactly there at every scale; the grids before 2026-12-28 did not, and their
+sample point moved with refinement (9.5, 2.9 and 1.4 deg off at scales 2, 1 and 0.5).
+
 VTU reader:
   Prefers `meshio` (optional dependency: `pip install -e ".[post]"`) when available;
   otherwise parses uncompressed VTK XML `UnstructuredGrid` files with `AppendedData
@@ -130,7 +141,10 @@ class WallStagnationResult:
     x_m: float
     y_m: float
     dist_to_stag_m: float
-    y_plus: float | None
+    y_plus: float | None  # SU2's value at that node; None if SU2 wrote only zeros
+    y_plus_max: float | None = None  # largest y+ on the wall, from wall_y_plus
+    q_peak_w_m2: float | None = None  # hottest wall node, which need not be stagnation
+    q_peak_deg: float | None = None  # its angle from the stagnation point
 
 
 @dataclass
@@ -649,6 +663,39 @@ def find_shock_standoff(
     )
 
 
+def wall_y_plus(
+    vtu: VTUData,
+    radius: float = DEFAULT_RADIUS_M,
+    center: tuple[float, float] = DEFAULT_CENTER_M,
+) -> np.ndarray:
+    """y+ of the first off-wall node, for each node of `find_wall_nodes`.
+
+    y+ = rho_w u_tau y1 / mu_w with u_tau = sqrt(tau_w / rho_w) and tau_w = mu_w U1 / y1,
+    which reduces to sqrt(rho_w U1 y1 / mu_w). The linear wall gradient holds inside the
+    viscous sublayer (y+ < 5), so a value above that means "too coarse", not a measurement.
+    It is zero at the stagnation point, where the shear vanishes: gate on the maximum.
+    """
+    wall = find_wall_nodes(vtu, radius=radius, center=center)
+    is_wall = np.zeros(len(vtu.points), dtype=bool)
+    is_wall[wall] = True
+    e = _extract_2d_edges(vtu.cells)
+    e = np.vstack([e, e[:, ::-1]])
+    e = e[is_wall[e[:, 0]] & ~is_wall[e[:, 1]]]  # wall node -> off-wall neighbour
+    dist = np.linalg.norm(vtu.points[e[:, 1], :2] - vtu.points[e[:, 0], :2], axis=1)
+    e, dist = e[np.argsort(-dist)], np.sort(dist)[::-1]
+    first = np.full(len(vtu.points), -1)
+    first[e[:, 0]] = e[:, 1]  # nearest neighbour is written last
+    if (first[wall] < 0).any():
+        raise ValueError("wall node without an off-wall neighbour")
+    j = first[wall]
+    y1 = np.hypot(vtu.points[j, 0] - center[0], vtu.points[j, 1] - center[1]) - radius
+    vel = np.asarray(vtu.point_data["Velocity"], dtype=float)
+    u1 = np.linalg.norm(vel[j] - vel[wall], axis=1)
+    rho = sum(np.asarray(vtu.point_data[f"Density_{k}"], dtype=float)[wall] for k in range(5))
+    mu = get_scalar_field(vtu, "Laminar_Viscosity")[wall]
+    return np.sqrt(rho * u1 * np.maximum(y1, 0.0) / mu)
+
+
 def stagnation_wall_heat_flux(
     vtu: VTUData,
     radius: float = DEFAULT_RADIUS_M,
@@ -668,7 +715,13 @@ def stagnation_wall_heat_flux(
     y_plus: float | None = None
     if "Y_Plus" in vtu.point_data:
         yp_arr = get_scalar_field(vtu, "Y_Plus")
-        y_plus = float(yp_arr[node])
+        if np.any(yp_arr[wall_nodes] != 0.0):
+            y_plus = float(yp_arr[node])
+    try:
+        y_plus_max = float(wall_y_plus(vtu, radius=radius, center=center).max())
+    except (KeyError, ValueError):
+        y_plus_max = None
+    hot = int(wall_nodes[int(np.argmax(hf[wall_nodes]))])
 
     return WallStagnationResult(
         q_w_w_m2=float(hf[node]),
@@ -677,6 +730,9 @@ def stagnation_wall_heat_flux(
         y_m=float(y[node]),
         dist_to_stag_m=float(d_stag[best_i]),
         y_plus=y_plus,
+        y_plus_max=y_plus_max,
+        q_peak_w_m2=float(hf[hot]),
+        q_peak_deg=float(np.degrees(np.arctan2(y[hot] - cy, -(x[hot] - cx)))),
     )
 
 
@@ -790,7 +846,8 @@ def format_comparison_table(
         f"vs {lo_m:.2f} / {hi_m:.2f} m",
         "q_w [MW/m^2]",
         f"vs {target_qw_mw:.3f}",
-        "y+",
+        "peak q_w @ angle",
+        "max y+",
     ]
     if show_notes:
         headers.append("Note")
@@ -811,12 +868,18 @@ def format_comparison_table(
             qw_mw = r.wall.q_w_w_m2 / 1e6
             qw_s = f"{qw_mw:.4f}"
             qw_pct_s = f"{pct_diff(r.wall.q_w_w_m2, target_qw_w_m2):+6.1f}%"
-            yp_s = f"{r.wall.y_plus:.3f}" if r.wall.y_plus is not None else "-"
+            yp_s = f"{r.wall.y_plus_max:.3f}" if r.wall.y_plus_max is not None else "unknown"
+            if r.wall.q_peak_w_m2 is not None and r.wall.q_peak_deg is not None:
+                peak_s = f"{r.wall.q_peak_w_m2 / 1e6:.4f} @ {abs(r.wall.q_peak_deg):.0f} deg"
+            else:
+                peak_s = "-"
         else:
             qw_s = "-"
             qw_pct_s = "-"
             yp_s = "-"
-        row = [r.label, cells_s, iter_s, rms_s, standoff_s, standoff_pct_s, qw_s, qw_pct_s, yp_s]
+            peak_s = "-"
+        row = [r.label, cells_s, iter_s, rms_s, standoff_s, standoff_pct_s, qw_s, qw_pct_s,
+               peak_s, yp_s]
         if show_notes:
             row.append(r.error or "")
         rows.append(row)

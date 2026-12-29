@@ -307,6 +307,38 @@ def test_shock_standoff_and_stagnation_heat_flux(tmp_path):
     assert wall.y_plus == pytest.approx(0.35, rel=1e-4)
 
 
+def test_zero_y_plus_is_not_a_pass_and_peak_heating_is_located(tmp_path):
+    # SU2 NEMO writes Y_Plus = 0 everywhere; that must not be read as y+ = 0.
+    points, cells, pd = _make_cylinder_case(y_plus_wall=0.0)
+    is_wall = np.zeros(len(points), dtype=bool)
+    is_wall[:73] = True
+    pd["Velocity"] = np.where(is_wall[:, None], 0.0, [[20.0, 0.0, 0.0]]).astype(np.float32)
+    rho = np.where(is_wall, 0.01, 0.001)
+    pd["Density_0"], pd["Density_1"] = (0.77 * rho).astype(np.float32), (0.23 * rho).astype(np.float32)
+    # A hot spot away from stagnation, at 180 - 105.2 = 74.8 deg from (-R, 0).
+    hot = int(np.argmin(np.abs(np.linspace(0, 360, 73, endpoint=False) - 105.0)))
+    pd["Heat_Flux"][hot] = 4.0e5
+    # Point coordinates are float32, so a 3e-6 m first cell cannot be measured on R = 4.5 to
+    # better than ~10 %. Use a first ring at 5e-5 m to keep the hand check tight.
+    r = np.hypot(points[:, 0], points[:, 1]).astype(float)
+    ring1 = slice(73, 146)
+    points = points.astype(np.float64)
+    points[ring1, :2] *= ((4.5 + 5e-5) / r[ring1])[:, None]
+    vtu = pp.read_vtu(_write_synthetic_vtu(tmp_path / "vol_solution.vtu", points.astype(np.float32),
+                                           cells, pd), prefer_meshio=False)
+
+    wall = pp.stagnation_wall_heat_flux(vtu, radius=4.5)
+    assert wall.y_plus is None
+    # sqrt(rho U1 y1 / mu) = sqrt(0.01 * 20 * 5e-5 / 5e-5) = 0.447
+    assert wall.y_plus_max == pytest.approx(0.447, rel=0.02)
+    assert wall.q_w_w_m2 == pytest.approx(2.10e5, rel=2e-3)
+    assert wall.q_peak_w_m2 == pytest.approx(4.0e5)
+    assert abs(wall.q_peak_deg) == pytest.approx(75.0, abs=2.5)
+
+    table = pp.format_comparison_table([pp.analyze_run(tmp_path, radius=4.5)[0]])
+    assert "max y+" in table and "peak q_w @ angle" in table and "0.4000 @ 7" in table
+
+
 def test_pct_diff_hand_check():
     # (0.2156 - 0.196) / 0.196 = +10.0 %; (0.88 - 1.23) / 1.23 = -28.4553 %
     assert pp.pct_diff(0.2156, 0.196) == pytest.approx(10.0, rel=1e-6)
