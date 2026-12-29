@@ -339,6 +339,20 @@ def test_zero_y_plus_is_not_a_pass_and_peak_heating_is_located(tmp_path):
     assert "max y+" in table and "peak q_w @ angle" in table and "0.4000 @ 7" in table
 
 
+def test_wall_profile_runs_from_stagnation_to_the_back(tmp_path):
+    from plot_wall_heating import wall_profile
+
+    points, cells, pd = _make_cylinder_case()
+    th = np.degrees(np.arctan2(points[:73, 1], -points[:73, 0]))
+    pd["Heat_Flux"][:73] = 1e6 + 1e3 * np.abs(th)  # so q encodes the angle it belongs to
+    vtu = pp.read_vtu(_write_synthetic_vtu(tmp_path / "vol_solution.vtu", points, cells, pd),
+                      prefer_meshio=False)
+    angle, q = wall_profile(vtu)
+    assert np.all(np.diff(angle) > 0) and angle[0] < 5 and 175 < angle[-1] <= 180
+    assert len(angle) in (36, 37)  # half of 73 wall nodes, and none from the rings above it
+    assert q == pytest.approx(1 + angle / 1e3, abs=1e-5)
+
+
 def test_pct_diff_hand_check():
     # (0.2156 - 0.196) / 0.196 = +10.0 %; (0.88 - 1.23) / 1.23 = -28.4553 %
     assert pp.pct_diff(0.2156, 0.196) == pytest.approx(10.0, rel=1e-6)
