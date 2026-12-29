@@ -98,12 +98,13 @@ def heg_targets() -> dict:
 
     lo, hi = heg.PUBLISHED_CFD_STANDOFF, heg.MEASURED_STANDOFF
     return {
-        "radius": heg.RADIUS, "standoff_band_m": (lo, hi), "target_qw_w_m2": heg.MEASURED_QW[1],
+        "radius": heg.RADIUS, "standoff_band_m": (lo, hi), "target_qw_w_m2": heg.MEASURED_QW[0],
         "notes": (
             "HEG cylinder, condition I (CLAUDE.md target 2, sources in reentry.heg):",
             f"  Shock standoff : {hi * 1e3:.1f} mm measured, {lo * 1e3:.1f} mm in published CFD",
             f"  Stagnation q_w : {heg.MEASURED_QW[0] / 1e6:.2f}-{heg.MEASURED_QW[1] / 1e6:.2f} MW/m^2 "
-            f"measured, {heg.PUBLISHED_SU2_QW / 1e6:.2f} from SU2-NEMO (non-catalytic)",
+            f"measured; published non-catalytic CFD {heg.PUBLISHED_NONCATALYTIC_QW[0] / 1e6:.2f}-"
+            f"{heg.PUBLISHED_NONCATALYTIC_QW[1] / 1e6:.2f} (SU2-NEMO {heg.PUBLISHED_SU2_QW / 1e6:.2f})",
             f"  Stagnation p   : {heg.MEASURED_P0 / 1e3:.1f} kPa measured",
         ),
     }

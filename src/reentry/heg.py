@@ -1,7 +1,8 @@
 """HEG shock-tunnel cylinder, condition I: validation target 2 on this repo's own setup.
 
 A 45 mm radius cylinder across a 5,956 m/s stream of partly dissociated air in DLR's High
-Enthalpy Shock Tunnel (Karl et al. 2003), used since as a CFD test case (Knight et al. 2012).
+Enthalpy Shock Tunnel (Karl et al., AIAA 2003-4252), used since as a CFD test case by five
+groups in Knight et al. (2012), Prog. Aerosp. Sci. 48-49, 8-26.
 It has a measured standoff, wall pressure and heat flux, and a published SU2-NEMO answer, so
 it separates a fault in this setup from a doubtful target in the hull case.
 
@@ -11,7 +12,7 @@ three differences that belong to the experiment:
   * the wall is at 300 K, so the gas next to it is denser and the first cell must be thinner
   * the radius is 1/100 of the hull's, so the grid recipe is the hull's divided by 100
 
-Freestream: Knight et al. (2012) Table 2, as quoted in arXiv:2611.19410 Table 2. The mass
+Freestream: Knight et al. (2012) Table 2, checked against the paper on 2026-12-29. The mass
 fractions there add up to 0.99999 and are normalised here. Pressure comes from rho, T and the
 composition (484 Pa, 1.7 % above the tabulated 476 Pa), as that paper does, so that the
 density is the tabulated one. Published computations assume T_ve = T in the freestream.
@@ -36,10 +37,16 @@ _Y = (0.7543, 0.00713, 0.01026, 6.5e-7, 0.2283)  # N2, O2, NO, N, O (SU2_NONEQ o
 _REST = tuple(round(y / sum(_Y), 9) for y in _Y[1:])
 MASS_FRACTIONS = (round(1 - sum(_REST), 9), *_REST)
 
-# What to compare with. Stagnation values, from arXiv:2611.19410 (section 8.1 and Table 3) and
-# arXiv:2309.09657 (Table 7), which quote Karl et al. (2003) and Knight et al. (2012).
+# What to compare with, at the stagnation point. Standoff is from arXiv:2611.19410 section 8.1,
+# quoting Karl et al. (2003). Heat flux: Knight et al. (2012) Fig. 13 has 7.4 MW/m^2 at 0 deg
+# (7.402 +/- 0.220 in arXiv:2309.09657 Table 7) with points up to 7.9 at 5 deg, and
+# arXiv:2611.19410 Table 3 quotes 7.60 from Karl et al.
+# The wall model matters here, and so does the code. Knight's non-catalytic solutions give 5.97
+# (Nompelis) and 7.0 (Lani); Nompelis with a fully catalytic wall gives 7.3, 23 % more. A
+# non-catalytic run between about 6.0 and 7.2 is therefore in line with published work.
 MEASURED_STANDOFF = 0.0103        # m
-MEASURED_QW = (7.40e6, 7.60e6)    # W/m^2, the two published readings of the same experiment
+MEASURED_QW = (7.40e6, 7.60e6)    # W/m^2
+PUBLISHED_NONCATALYTIC_QW = (5.97e6, 7.24e6)  # W/m^2, lowest (Nompelis) and highest (SU2-NEMO)
 MEASURED_P0 = 52.2e3              # Pa
 PUBLISHED_CFD_STANDOFF = 0.0094   # m, non-catalytic, half temperature rise
 PUBLISHED_SU2_QW = 7.24e6         # W/m^2, SU2-NEMO, non-catalytic (Maier et al. 2021)

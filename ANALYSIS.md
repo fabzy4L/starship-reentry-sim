@@ -168,22 +168,25 @@ of the fine-grid shock position at half density rise (0.688 m). His earlier line
 1 %. At γ = 1.4 both fits reproduce Billig's perfect-gas constant of 0.386. This shows the standoff is
 consistent with the density, not that the density is right.
 
-The 30–50 % thinning rule is not wrong everywhere. The cylinder tested in the HEG shock tunnel (45 mm
-radius, air) had measured standoffs of 10.3 mm at 5,956 m/s and 11.9 mm at 4,776 m/s [2], which is 44 % and
-35 % below Billig. The fine grid here is 59 % below. The product of density and radius, which sets how
-close the gas gets to equilibrium, is 13 times larger here than in the faster HEG case, and gas closer to
-equilibrium is denser. The rule may not stretch that far. The equilibrium-air calculation below would test
-this independently of SU2.
+The 30–50 % thinning rule has support, and the fine grid is outside it. The cylinder tested in the HEG
+shock tunnel (45 mm radius, air) had measured standoffs of 10.3 mm at 5,956 m/s and 11.9 mm at 4,776 m/s
+[2], which is 44 % and 35 % below Billig. Hornung's calculations for cylinders in dissociating nitrogen at
+5.6 and 6.9 km/s [5] fall steadily as the reactions get faster relative to the flow, from 1.15 with no
+reaction to about 0.58 at equilibrium, in units of Δ/2R times the density ratio across the shock itself.
+That is a limit of about 50 %. The fine grid here is 59 % below Billig. The hull is much closer to
+equilibrium than HEG, with 13 times the density times radius, which moves it in the right direction, but
+nitrogen that arrives partly dissociated is not cold air, so this does not show that 59 % is right. The
+equilibrium-air calculation below would test it independently of SU2.
 
 For q_w, the 0.196 MW/m² target reproduces from the original Sutton–Graves form [3], which gives 0.198 for a
 cold wall. That correlation assumes a fully catalytic wall and a wall enthalpy much smaller than the
 stream's [4]. At the 1500 K wall used here it gives 0.18, so the fine grid is about 15 % low rather than
-21 %. The non-catalytic wall is a weaker explanation than it first looked. In the faster HEG case, published
-non-catalytic solutions, SU2-NEMO among them, are only 5–8 % below the measured heating [2], and they sit
-about 20 % above this same correlation, where the run here sits 15 % below it. HEG has a colder wall, a much
-lower Reynolds number and a partly dissociated freestream, so the two are not directly comparable, but the
-contrast points at this run. The first-order scheme and the unfinished rise in wall heat are now the first
-suspects. The targets are left as they were.
+21 %. The non-catalytic wall could account for a gap of that size. In the faster HEG case one group ran the
+same code with both walls: the non-catalytic heating was 5.97 MW/m² and the fully catalytic one about 7.3,
+23 % more, against 7.4 measured [6]. In the slower case the difference was about 13 %. Other groups' results
+for non-catalytic walls reach 7.0 [6] and 7.24 (SU2-NEMO) [2], so the spread between codes is as large as the
+wall effect. The first-order scheme and the unfinished rise in wall heat remain candidates too, and nothing
+here separates the three. The targets are left as they were.
 
 The largest open number is the post-shock temperature. Perfect gas gives 18,900 K at the crossflow
 Mach number; the surrogate uses 6,700 K, set by hand as an equilibrium-air estimate. The difference
@@ -206,7 +209,8 @@ density ratio that sets the real-gas standoff, replacing the 30–50 % rule of t
 ## Next steps
 
 1. Run the HEG cylinder (`reentry.heg`, set up but not run) through the same setup. Measured there:
-   10.3 mm standoff and 7.4–7.6 MW/m². It shows whether the low q_w comes from this setup.
+   10.3 mm standoff and 7.4–7.6 MW/m². Published non-catalytic runs give 6.0–7.2 MW/m², so a result well
+   below 6 would point at this setup.
 2. Get stage 2 to converge on the cross-section case, starting with the coarse grid, and settle how
    much of the q_w gap comes from the non-catalytic wall.
 3. Equilibrium air from partition functions: post-shock T, composition and density ratio at the
@@ -222,8 +226,12 @@ CFD numbers need the SU2 runs described above.
 ## References
 
 1. Hornung, H. G. (2019), Hypersonic flow over a wedge in the detached shock range, arXiv:1906.06604. The
-   linear fit is from Hornung (1972), J. Fluid Mech. 53, 149–176, as quoted there.
+   linear fit is from reference 5.
 2. Dhib, R. et al. (2026), arXiv:2611.19410, Tables 2 and 3 and section 8.1. Measurements from Karl et al.
    (2003), SU2-NEMO values from Maier et al. (2021), Aerospace 8(7), 193, both as quoted there.
 3. Sutton, K. and Graves, R. A. (1971), NASA TR R-376, K = 0.1113 for air (Table II).
 4. NASA TFAWS 2012 aerothermodynamics course, stagnation-point heating, slides 17 and 18.
+5. Hornung, H. G. (1972), J. Fluid Mech. 53, 149–176, Figs. 10 and 11 and Table 3. Values read from the
+   figure.
+6. Knight, D. et al. (2012), Prog. Aerosp. Sci. 48–49, 8–26, Tables 2 and 5 and Figs. 13 and 16. The
+   catalytic values are read from the figures.
