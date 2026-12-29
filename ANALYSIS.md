@@ -186,7 +186,9 @@ same code with both walls: the non-catalytic heating was 5.97 MW/m² and the ful
 23 % more, against 7.4 measured [6]. In the slower case the difference was about 13 %. Other groups' results
 for non-catalytic walls reach 7.0 [6] and 7.24 (SU2-NEMO) [2], so the spread between codes is as large as the
 wall effect. The first-order scheme and the unfinished rise in wall heat remain candidates too, and nothing
-here separates the three. The targets are left as they were.
+here separates the three. The targets are left as they were. The wall setting is also a materials question:
+silica tile is close to non-catalytic and bare steel is not, which [ANALYSIS_tps.md](ANALYSIS_tps.md) takes up
+for a lost tile.
 
 The largest open number is the post-shock temperature. Perfect gas gives 18,900 K at the crossflow
 Mach number; the surrogate uses 6,700 K, set by hand as an equilibrium-air estimate. The difference
