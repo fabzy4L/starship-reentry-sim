@@ -156,10 +156,25 @@ geometry that could not answer the validation question, a config that SU2 would 
 spacing too coarse for heat flux. Each of those would have cost a CFD run or produced a mismatch that
 looked like physics.
 
-The CFD standoff and q_w both come in low, and the cause is not established. For q_w the wall setting
-is one candidate: SU2's default wall is non-catalytic, while Sutton–Graves assumes equilibrium air. A run
-with a recombining wall was meant to test this, but its wall heat was still falling 2 % per 1,000 iterations
-when it ended at 40,000, so it gives no number. The first-order scheme is another. For the standoff no cause has been tested.
+The CFD standoff and q_w both come in low. The saved fields were checked for the likely reasons on
+2026-12-29, without a new run.
+
+For the standoff, the target is the first suspect. The solution conserves what it should: the mass
+flowing through the shock layer matches the mass entering it to 3.1, 1.5 and 0.75 % at 15° on the coarse,
+medium and fine grids, halving with each refinement, and total enthalpy is constant through the layer. The
+standoff also agrees with the solution's own gas density. Scaling Billig's perfect-gas value by the
+inverse of the density ratio lands within 5 % of the fine-grid standoff. That scaling is approximate, but it
+says the shock is close because the modelled gas is compressed more than the 30–50 % thinning rule allows.
+The rule has no source in this repo. Whether the compression is right is a separate question, and the
+equilibrium-air calculation below would answer it independently of SU2.
+
+For q_w, two assumptions in the 0.196 MW/m² target do not match the CFD wall. Sutton–Graves is a cold-wall
+correlation, and the wall here is at 1500 K, which lowers the driving enthalpy by about 8 % and the
+estimate to about 0.18. It also assumes the energy held in dissociated air is released by the time the gas
+reaches the wall. SU2's default wall is non-catalytic, and the energy still held by the gas at that wall is
+more than the whole gap. How much of it a recombining wall would deliver is not known: the run meant to
+show it was still falling 2 % per 1,000 iterations when it ended at 40,000. The first-order scheme is the
+other candidate. The targets are left as they were.
 
 The largest open number is the post-shock temperature. Perfect gas gives 18,900 K at the crossflow
 Mach number; the surrogate uses 6,700 K, set by hand as an equilibrium-air estimate. The difference
