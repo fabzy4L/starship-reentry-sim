@@ -24,9 +24,9 @@ COLORS = ("#257de0", "#f47230", "#00b894")  # one per grid, in this order
 TARGET = 0.196  # MW/m^2
 
 
-def wall_profile(vtu):
+def wall_profile(vtu, radius: float = 4.5):
     """Angle from the stagnation point [deg] and q_w [MW/m^2] on the upper half of the wall."""
-    w = find_wall_nodes(vtu)
+    w = find_wall_nodes(vtu, radius=radius)
     th = np.degrees(np.arctan2(vtu.points[w, 1], -vtu.points[w, 0]))
     q = np.asarray(vtu.point_data["Heat_Flux"]).ravel()[w] / 1e6
     keep = th > -1e-3
