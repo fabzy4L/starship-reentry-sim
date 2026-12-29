@@ -79,19 +79,21 @@ about 1,650 K, the silica-tile reuse limit this repo uses (`/trajectory` command
 | Re_cell at Δy = 1e-5 m / 3e-6 m | 2.6 / 0.79 |
 | Δy for Re_cell = 1 | 3.8e-6 m |
 
-### CFD on the cross-section, first order (2026-12-28)
+### CFD on the cross-section, first order (2026-12-28 and 29)
 
 | Grid | Cells | Iterations at CFL 20 | Standoff | Stagnation q_w | State |
 |---|---|---|---|---|---|
 | Coarse | 15,762 | 30,000 | 0.814 m | 0.1555 MW/m² | wall heat still rising 1.1 % per 5,000 iterations |
-| Medium | 43,141 | 4,472 | 0.759 m | 0.1524 MW/m² | still running, rising 0.7 % per 1,000 |
-| Fine | 134,506 | under 100 | not measured | not measured | still running |
+| Medium | 43,141 | 13,384 | 0.758 m | 0.1568 MW/m² | still running, rising 1.1 % per 3,000 |
+| Fine | 134,506 | 2,502 | 0.716 m | 0.1498 MW/m² | still running, not settled |
 | Target | | | 0.88–1.23 m | 0.196 MW/m² | |
 
-There is no grid-convergence result yet. On the coarse grid the standoff is 7.5 % below the lower end
-of the Billig band and q_w is 21 % below the unswept-cylinder correlation. The medium grid so far has
-the shock closer to the wall, further from the target. The shock spans cells of 0.08 m on the coarse
-grid and 0.04 m on the medium one, so the 0.055 m between them is under one coarse cell.
+The grids have not converged. Standoff falls with each refinement, away from the Billig band: 7.5 %,
+14 % and 19 % below its lower end. Part of that is how far the shock is smeared. Measured at half the
+wall pressure instead of half the temperature rise, the standoff is 0.743, 0.716 and 0.698 m, so the two
+measures are 0.071 m apart on the coarse grid and 0.018 m on the fine one. The coarse 0.814 m should not
+be quoted on its own. Stagnation q_w is 20–24 % below the correlation on all three grids, and the fine
+value was still changing.
 
 | Angle from stagnation | 0° | 15° | 30° | 45° | 60° | 75° | 90° |
 |---|---|---|---|---|---|---|---|
@@ -167,8 +169,8 @@ density ratio that sets the real-gas standoff, replacing the 30–50 % rule of t
 - Stagnation-line heating only, laminar, cold-wall correlation, no catalytic-wall or radiative
   heating terms. Radiative-equilibrium wall temperature ignores conduction into the TPS.
 - The surrogate field is a picture built from correlations, not a flow solution.
-- The CFD results are first order, on a non-catalytic wall, and not grid-converged. Only the coarse
-  grid has run long enough to quote, and its wall heat was still rising slowly.
+- The CFD results are first order, on a non-catalytic wall, and not grid-converged. The medium and fine
+  runs were unfinished when measured, and wall heat was still rising slowly on all three grids.
 - 2D only. No flaps, no nose ogive, no 3D crossflow.
 
 ## Next steps
