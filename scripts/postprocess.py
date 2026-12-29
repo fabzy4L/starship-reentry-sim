@@ -23,7 +23,7 @@ Two readings that look like checks and are not (found 2026-12-28 on the O-grid r
 
 Where q_w is sampled: the wall node nearest (cx - R, cy). The current cross-section meshes
 have a node exactly there at every scale; the grids before 2026-12-28 did not, and their
-sample point moved with refinement (9.5, 2.9 and 1.4 deg off at scales 2, 1 and 0.5).
+sample point moved with refinement (1.89, 0.95 and 0.48 deg off at scales 2, 1 and 0.5).
 
 VTU reader:
   Prefers `meshio` (optional dependency: `pip install -e ".[post]"`) when available;
