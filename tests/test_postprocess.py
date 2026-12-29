@@ -339,7 +339,8 @@ def test_zero_y_plus_is_not_a_pass_and_peak_heating_is_located(tmp_path):
     assert "max y+" in table and "peak q_w @ angle" in table and "0.4000 @ 7" in table
 
 
-def test_wall_profile_runs_from_stagnation_to_the_back(tmp_path):
+def test_wall_profile_runs_from_stagnation_to_the_back(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
     from plot_wall_heating import wall_profile
 
     points, cells, pd = _make_cylinder_case()
